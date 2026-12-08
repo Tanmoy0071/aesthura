@@ -1,0 +1,80 @@
+-- Applied 2026-12-09 to project aesthura.
+-- Pressing Pay again for the same bag returns the same order instead of creating another one.
+alter table public.orders add column checkout_key text, add column items_hash text;
+create index orders_checkout_key_idx on public.orders (user_id, checkout_key) where checkout_key is not null;
+
+drop function public.create_order(jsonb, uuid, uuid, text);
+create function public.create_order(p_items jsonb, p_shipping_address uuid, p_billing_address uuid, p_payment_mode text default 'online', p_checkout_key text default null)
+returns table(order_id uuid, order_number bigint, total_paise integer, pay_now_paise integer, payment_mode text, status public.order_status, razorpay_order_id text)
+language plpgsql security definer set search_path to '' as $$
+#variable_conflict use_column
+declare
+  v_uid uuid := auth.uid();
+  v_ship public.addresses; v_bill public.addresses; v_ship_j jsonb; v_bill_j jsonb;
+  v_sub integer := 0; v_fee integer; v_total integer; v_now integer; v_mode text; v_hash text;
+  it jsonb; v record; v_qty integer; o public.orders;
+begin
+  if v_uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
+  if p_payment_mode is null or p_payment_mode not in ('online', 'cod') then raise exception 'bad payment mode'; end if;
+  if char_length(p_checkout_key) > 100 then raise exception 'bad checkout key'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 20 then
+    raise exception 'cart is empty or too large';
+  end if;
+  select md5(string_agg((x ->> 'variant_id') || ':' || (x ->> 'qty'), ',' order by x ->> 'variant_id', x ->> 'qty')) into v_hash from jsonb_array_elements(p_items) x;
+
+  if p_checkout_key is not null then
+    -- requests for the same checkout wait for each other
+    perform pg_advisory_xact_lock(hashtextextended(v_uid::text || p_checkout_key, 0));
+    -- this bag is already paid for: hand back that order before looking at stock or prices
+    select * into o from public.orders where user_id = v_uid and checkout_key = p_checkout_key and items_hash = v_hash
+      and status in ('paid', 'cod_confirmed', 'fulfilled') and created_at > now() - interval '24 hours' order by created_at desc limit 1;
+    if o.id is not null then
+      return query select o.id, o.number, o.total_paise, o.pay_now_paise, o.payment_mode, o.status, o.razorpay_order_id; return;
+    end if;
+  end if;
+
+  select * into v_ship from public.addresses where id = p_shipping_address and user_id = v_uid;
+  select * into v_bill from public.addresses where id = p_billing_address and user_id = v_uid;
+  if v_ship.id is null or v_bill.id is null then raise exception 'address not found'; end if;
+  v_ship_j := to_jsonb(v_ship) - 'user_id' - 'is_default' - 'created_at';
+  v_bill_j := to_jsonb(v_bill) - 'user_id' - 'is_default' - 'created_at';
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_qty := (it ->> 'qty')::integer;
+    if v_qty is null or v_qty < 1 or v_qty > 20 then raise exception 'bad quantity'; end if;
+    select va.id, va.size, va.stock, pr.id as pid, pr.name, pr.price_paise into v
+      from public.variants va join public.products pr on pr.id = va.product_id
+      where va.id = (it ->> 'variant_id')::uuid and pr.active;
+    if v.id is null then raise exception 'item not found'; end if;
+    if v.stock < v_qty then raise exception 'only % left of % size %', v.stock, v.name, v.size; end if;
+    v_sub := v_sub + v.price_paise * v_qty;
+  end loop;
+
+  select case when s.shipping_enabled and v_sub > 0 and v_sub < s.free_shipping_from_paise then s.shipping_fee_paise else 0 end
+    into strict v_fee from public.store_settings s;
+  v_total := v_sub + v_fee;
+  v_mode := case when v_total = 0 then 'free' else p_payment_mode end;
+  if v_mode = 'cod' and v_total <= 20000 then raise exception 'cod needs an order above 200'; end if;
+  v_now := case v_mode when 'cod' then 20000 else v_total end;           -- COD: Rs 200 now, the rest on delivery
+
+  if p_checkout_key is not null then
+    -- same bag, addresses, payment choice and price, not paid yet: use that order again
+    select * into o from public.orders where user_id = v_uid and checkout_key = p_checkout_key and items_hash = v_hash
+      and status in ('pending', 'failed') and payment_mode = v_mode and subtotal_paise = v_sub and shipping_paise = v_fee and pay_now_paise = v_now
+      and shipping_address = v_ship_j and billing_address = v_bill_j and created_at > now() - interval '24 hours' order by created_at desc limit 1;
+  end if;
+  if o.id is null then
+    insert into public.orders (user_id, subtotal_paise, shipping_paise, total_paise, billing_address, shipping_address, payment_mode, pay_now_paise, customer_email, checkout_key, items_hash)
+    values (v_uid, v_sub, v_fee, v_total, v_bill_j, v_ship_j, v_mode, v_now, (select u.email from auth.users u where u.id = v_uid), p_checkout_key, v_hash)
+    returning * into o;
+    insert into public.order_items (order_id, variant_id, product_id, name, size, unit_price_paise, qty)
+    select o.id, va.id, pr.id, pr.name, va.size, pr.price_paise, (x ->> 'qty')::integer
+    from jsonb_array_elements(p_items) x
+    join public.variants va on va.id = (x ->> 'variant_id')::uuid
+    join public.products pr on pr.id = va.product_id;
+  end if;
+  return query select o.id, o.number, o.total_paise, o.pay_now_paise, o.payment_mode, o.status, o.razorpay_order_id;
+end $$;
+revoke execute on function public.create_order(jsonb, uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.create_order(jsonb, uuid, uuid, text, text) to authenticated, service_role;
+notify pgrst, 'reload schema';

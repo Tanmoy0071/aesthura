@@ -1,0 +1,8 @@
+Migrations applied to the Supabase project "aesthura" (dvktipwxusilbgdjspyu):
+- store_schema: tables, row level security, create_order, mark_order_paid, profile trigger, catalog seed
+- fix_mark_order_paid_ambiguity: column/variable clash fix in mark_order_paid
+They are already live; this folder is a record. View them in the dashboard under Database > Migrations.
+- order_status_cod_confirmed, then cod_advance_and_payment_details (2026-12-08): ₹0 test products, COD with a ₹200 advance, detailed payment records
+- shipping_setting (2026-12-09): shipping on/off switch used by /admin/settings and create_order
+- idempotent_checkout (2026-12-09): pressing Pay again reuses the same order
+- vichare_booking_and_tracking (2026-12-09): booking lock and tracking details on shipments

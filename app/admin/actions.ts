@@ -1,0 +1,93 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { supabaseServer } from '@/lib/supabase/server';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { prisma } from '@/lib/prisma';
+import { isAdminEmail, requireAdmin } from '@/lib/admin';
+import type { FormState } from '@/app/auth/actions';
+
+const keep = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([k, v]) => k !== 'password' && typeof v === 'string')) as Record<string, string>;
+
+export async function adminLogin(_: FormState, fd: FormData): Promise<FormState> {
+  const email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || '');
+  if (!email || !password) return { error: 'Enter your email and password.', values: keep(fd) };
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: 'Email or password is wrong.', values: keep(fd) };
+  if (!isAdminEmail(data.user.email)) {
+    await supabase.auth.signOut();
+    return { error: 'This account is not an admin.', values: keep(fd) };
+  }
+  redirect('/admin');
+}
+
+const MAX_PHOTO = 5 * 1024 * 1024;
+
+// Uploads a picked photo to the "products" bucket and returns its public URL; keeps the current one if none was picked.
+async function photo(fd: FormData, field: string, id: string): Promise<string> {
+  const current = String(fd.get(`${field}_url`) || '').trim();
+  const file = fd.get(field);
+  if (!(file instanceof File) || file.size === 0) return current;
+  if (!file.type.startsWith('image/')) throw new Error('Photos must be images.');
+  if (file.size > MAX_PHOTO) throw new Error('Each photo must be under 5 MB.');
+  const path = `${id}/${field}-${Date.now()}.${file.name.split('.').pop()?.toLowerCase() || 'jpg'}`;
+  const storage = supabaseAdmin().storage.from('products');
+  const { error } = await storage.upload(path, file, { contentType: file.type });
+  if (error) throw new Error(`Photo upload failed: ${error.message}`);
+  return storage.getPublicUrl(path).data.publicUrl;
+}
+
+// "S=10, M=5, L=0" -> [{ size: 'S', stock: 10 }, ...]
+function parseSizes(raw: string) {
+  const out: { size: string; stock: number }[] = [];
+  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const m = /^([A-Za-z0-9]{1,6})\s*=\s*(\d{1,5})$/.exec(part);
+    if (!m) throw new Error(`"${part}" is not a size. Write sizes like S=10, M=5.`);
+    if (out.some((o) => o.size === m[1].toUpperCase())) throw new Error(`Size ${m[1]} is listed twice.`);
+    out.push({ size: m[1].toUpperCase(), stock: Number(m[2]) });
+  }
+  if (!out.length) throw new Error('Add at least one size, like S=10.');
+  return out;
+}
+
+export async function saveProduct(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const isNewProduct = fd.get('is_new_product') === '1';
+  const id = String(fd.get('id') || '').trim().toLowerCase();
+  const name = String(fd.get('name') || '').trim();
+  const price = fd.get('price') ? Number(fd.get('price')) : NaN;
+  try {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) throw new Error('The ID can only use a-z, 0-9 and dashes, like black-tee.');
+    if (name.length < 2) throw new Error('Enter a product name.');
+    if (!Number.isFinite(price) || (price !== 0 && price < 1) || price > 1_000_000) throw new Error('Enter a price in rupees, or 0 for a test product.');
+    const sizes = parseSizes(String(fd.get('sizes') || ''));
+    if (isNewProduct && (await prisma.products.findUnique({ where: { id }, select: { id: true } }))) throw new Error('A product with this ID already exists.');
+
+    const [photo_front, photo_back, runway] = await Promise.all([photo(fd, 'photo_front', id), photo(fd, 'photo_back', id), photo(fd, 'runway_photo', id)]);
+    if (!photo_front) throw new Error('Add a front photo.');
+    const fields = {
+      name, price_paise: Math.round(price * 100), description: String(fd.get('copy') || '').trim(), styled: String(fd.get('styled') || '').trim(),
+      aura: /^#[0-9a-f]{6}$/i.test(String(fd.get('aura'))) ? String(fd.get('aura')) : '#e7e4df',
+      is_new: fd.get('is_new') === 'on', active: fd.get('active') === 'on', sort: Math.trunc(Number(fd.get('sort')) || 0),
+      image_front: photo_front, image_back: photo_back || null, runway_photo: runway || null,
+    };
+
+    await prisma.$transaction([
+      prisma.products.upsert({ where: { id }, create: { id, ...fields }, update: fields }),
+      ...sizes.map((s, i) => prisma.variants.upsert({
+        where: { product_id_size: { product_id: id, size: s.size } },
+        create: { product_id: id, size: s.size, stock: s.stock, sort: i },
+        update: { stock: s.stock, sort: i },
+      })),
+    ]);
+    // sizes taken off the list: delete them, or zero their stock if past orders still point at them
+    const gone = await prisma.variants.findMany({ where: { product_id: id, size: { notIn: sizes.map((s) => s.size) } }, select: { id: true } });
+    for (const v of gone) await prisma.variants.delete({ where: { id: v.id } }).catch(() => prisma.variants.update({ where: { id: v.id }, data: { stock: 0 } }));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not save the product.', values: keep(fd) };
+  }
+  revalidatePath('/');
+  revalidatePath('/admin');
+  redirect('/admin');
+}

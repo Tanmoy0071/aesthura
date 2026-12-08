@@ -1,0 +1,38 @@
+// Store catalog on Supabase Postgres. Model and field names match the live tables (what `prisma db pull` produces).
+// Orders, addresses, profiles and the payment functions are managed in Supabase SQL; run `npx prisma db pull` to bring them in here too.
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model products {
+  id           String     @id
+  name         String
+  price_paise  Int
+  description  String?
+  image_front  String?
+  image_back   String?
+  runway_photo String?
+  aura         String     @default("#e7e4df")
+  styled       String     @default("")
+  is_new       Boolean    @default(false)
+  active       Boolean    @default(true)
+  sort         Int        @default(0)
+  created_at   DateTime   @default(now()) @db.Timestamptz(6)
+  variants     variants[]
+}
+
+model variants {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  product_id String
+  size       String
+  stock      Int      @default(0)
+  sort       Int      @default(0) @db.SmallInt
+  products   products @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_id, size])
+}
