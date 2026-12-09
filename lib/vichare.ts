@@ -48,6 +48,12 @@ function find(v: unknown, name: RegExp, ok: (s: string) => boolean): string | nu
   return null;
 }
 
+// Vichare's error shape, seen on the tracking API: {"momentDetails":null,"message":"No Record Found","status":"ERROR"}
+function refusal(raw: unknown) {
+  const o = raw as { status?: unknown; message?: unknown } | null;
+  return o && typeof o === 'object' && String(o.status).toUpperCase() === 'ERROR' ? String(o.message ?? 'no reason given').slice(0, 300) : null;
+}
+
 async function post(url: string, body: object) {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20_000) });
   let text = await res.text();
@@ -90,7 +96,11 @@ export async function createVichareShipment(req: ShipmentRequest): Promise<Shipm
   try {
     const r = await post(BOOK_URL, body);
     const awb = r.ok ? find(r.raw, /^awb(no|number|code)?$/i, (s) => /^[a-z0-9-]{4,40}$/i.test(s)) : null;
-    return awb ? { ok: true, awb, raw: r.raw } : { ok: false, sent: true, error: `Vichare replied (${r.status}) without an AWB number`, raw: r.raw };
+    if (awb) return { ok: true, awb, raw: r.raw };
+    // Vichare answers {"status":"ERROR","message":"..."} when it refuses a request, so nothing was booked and it is safe to fix and retry
+    const refused = refusal(r.raw);
+    if (refused) return { ok: false, sent: false, error: `Vichare refused the booking: ${refused}`, raw: r.raw };
+    return { ok: false, sent: true, error: `Vichare replied (${r.status}) without an AWB number`, raw: r.raw };
   } catch (e) {
     return { ok: false, sent: true, error: `No clear reply from Vichare: ${e instanceof Error ? e.message : 'request failed'}` };
   }
@@ -102,6 +112,8 @@ export async function trackVichareShipment(awb: string): Promise<{ ok: true; sta
   try {
     const r = await post(TRACK_URL, { ...login(), Awbno: awb });
     if (!r.ok) return { ok: false, error: `Vichare replied with an error (${r.status})` };
+    const refused = refusal(r.raw);
+    if (refused) return { ok: false, error: `Vichare says: ${refused}` };
     const text = (s: string) => s.length > 1 && s.length < 200 && !/^(success|successful|ok|true|false|error|fail|failed|\d+)$/i.test(s);
     return { ok: true, status: find(r.raw, /^(current|last|latest|shipment|tracking|delivery)status$/i, text) ?? find(r.raw, /^status(description)?$/i, text), raw: r.raw };
   } catch (e) {
