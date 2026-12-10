@@ -67,6 +67,16 @@ function refusal(raw: unknown) {
   return o && typeof o === 'object' && String(o.status).toUpperCase() === 'ERROR' ? String(o.message ?? 'no reason given').replace(/\s+/g, ' ').trim().slice(0, 600) : null;
 }
 
+// Vichare's database rejects characters outside plain ASCII ("Conversion of one or more characters from XML to target
+// collation impossible"), so ₹, accents, curly quotes, dashes and other scripts are turned into plain text before booking.
+export function plain(s: string) {
+  return s.replace(/₹/g, 'Rs ').replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"').replace(/[‐‑‒–—―]/g, '-').replace(/[×✕]/g, 'x').replace(/…/g, '...')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+const plainValues = <T extends Record<string, unknown>>(o: T) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? plain(v) : v])) as T;
+
 async function post(url: string, body: object) {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20_000) });
   let text = await res.text();
@@ -107,7 +117,7 @@ export async function createVichareShipment(req: ShipmentRequest): Promise<Shipm
     OperationRemarks: '', AccountingRemarks: '',
   };
   try {
-    const r = await post(BOOK_URL, body);
+    const r = await post(BOOK_URL, { ...plainValues(body), ...login() }); // login sent exactly as set
     const awb = r.ok ? find(r.raw, /^awb(no|number|code)?$/i, (s) => /^[a-z0-9-]{4,40}$/i.test(s)) : null;
     // Vichare answers {"status":"ERROR","message":"..."} when it or the courier refuses, sometimes with an awbNo all the same:
     // {"awbNo":"89482","status":"ERROR","message":"... [ DELHIVERY ] ... insufficient balance. Package might have been partially saved."}
