@@ -8,7 +8,7 @@ import type { Address } from '@/app/account/actions';
 import { COD_ADVANCE } from '@/lib/payments';
 import { startCheckout, verifyPayment, recordFailedAttempt, type CartLine, type PayMode } from '@/app/checkout/actions';
 
-type Cat = Record<string, { name: string; price: number; img: string; out: string[] }>;
+type Cat = Record<string, { name: string; price: number; img: string; out: string[]; codAdvance: number | null }>;
 type Entry = { id: string; size: string; qty: number };
 declare global { interface Window { Razorpay?: new (o: Record<string, unknown>) => { open: () => void; on: (e: string, f: (r: { error?: { description?: string } }) => void) => void } } }
 
@@ -48,9 +48,11 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
 
   const sub = useMemo(() => (bag ?? []).reduce((a, e) => a + catalog[e.id].price * e.qty, 0), [bag, catalog]);
   const ship = sub >= shipping.freeFrom || sub === 0 ? 0 : shipping.fee;
-  const total = sub + ship, codOk = total > COD_ADVANCE;
+  // a test product can carry a smaller COD advance; create_order applies the same rule
+  const advance = useMemo(() => Math.min(COD_ADVANCE, ...(bag ?? []).map((e) => catalog[e.id].codAdvance ?? COD_ADVANCE)), [bag, catalog]);
+  const total = sub + ship, codOk = total > advance;
   const payMode: PayMode = codOk ? mode : 'online';
-  const now = payMode === 'cod' ? COD_ADVANCE : total;
+  const now = payMode === 'cod' ? advance : total;
   const soldOut = (bag ?? []).filter((e) => catalog[e.id].out.includes(e.size));
 
   const onSaved = useCallback((a: Address) => {
@@ -125,7 +127,7 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
               <label className="radio"><input type="radio" name="mode" checked={payMode === 'online'} onChange={() => setMode('online')} />
                 <span><strong>Pay online</strong><br />{inr(total)} now by UPI, card, net banking or wallet.</span></label>
               <label className="radio"><input type="radio" name="mode" checked={payMode === 'cod'} disabled={!codOk} onChange={() => setMode('cod')} />
-                <span><strong>Cash on delivery</strong><br />{codOk ? `${inr(COD_ADVANCE)} online now to confirm the order, ${inr(total - COD_ADVANCE)} when it is delivered.` : `For orders above ${inr(COD_ADVANCE)}.`}</span></label>
+                <span><strong>Cash on delivery</strong><br />{codOk ? `${inr(advance)} online now to confirm the order, ${inr(total - advance)} when it is delivered.` : `For orders above ${inr(advance)}.`}</span></label>
             </fieldset>
           </>
         )}

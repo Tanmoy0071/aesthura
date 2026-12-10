@@ -20,7 +20,7 @@ export default async function CheckoutPage() {
   ]);
   if (error) throw new Error(error.message);
   const shipping = { fee: s.shipping_enabled ? s.shipping_fee_paise / 100 : 0, freeFrom: s.free_shipping_from_paise / 100 }; // create_order applies the same rule
-  const catalog = Object.fromEntries(Object.values(tees).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos.front, out: t.out }]));
+  const catalog = Object.fromEntries(Object.values(tees).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos.front, out: t.out, codAdvance: t.codAdvance ?? null }]));
   return (
     <>
       <Header home={false} />

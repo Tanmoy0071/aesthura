@@ -23,13 +23,14 @@ export async function startCheckout(lines: CartLine[], shippingId: string, billi
   if (!Array.isArray(lines) || !lines.length) return { ok: false, error: 'Your bag is empty.' };
 
   // map tee + size to variant ids from the database (never from the browser)
-  const { data: vs } = await supabase.from('variants').select('id,size,product_id,products!inner(active,price_paise)').eq('products.active', true);
+  const { data: vs } = await supabase.from('variants').select('id,size,product_id,products!inner(active,price_paise,cod_advance_paise)').eq('products.active', true);
   const items = lines.map((l) => ({ variant_id: vs?.find((v) => v.product_id === l.teeId && v.size === l.size)?.id, qty: Math.max(1, Math.min(20, Math.floor(l.qty))) }));
   if (items.some((i) => !i.variant_id)) return { ok: false, error: 'An item in your bag is no longer available. Please remove it.' };
 
-  // ₹0 products are for the owner to test with
-  const isFree = (id?: string) => (vs?.find((v) => v.id === id)?.products as unknown as { price_paise: number } | undefined)?.price_paise === 0;
-  if (items.some((i) => isFree(i.variant_id)) && !isAdminEmail(user.email)) return { ok: false, error: 'An item in your bag is not for sale. Please remove it.' };
+  // ₹0 products and products with their own COD advance are for the owner to test with
+  const product = (id?: string) => vs?.find((v) => v.id === id)?.products as unknown as { price_paise: number; cod_advance_paise: number | null } | undefined;
+  const isTest = (id?: string) => product(id)?.price_paise === 0 || product(id)?.cod_advance_paise != null;
+  if (items.some((i) => isTest(i.variant_id)) && !isAdminEmail(user.email)) return { ok: false, error: 'An item in your bag is not for sale. Please remove it.' };
 
   // check the keys before create_order, so a missing one does not leave an unpaid order behind
   let admin: ReturnType<typeof supabaseAdmin>;
@@ -38,7 +39,7 @@ export async function startCheckout(lines: CartLine[], shippingId: string, billi
 
   const key = `${process.env.RAZORPAY_KEY_ID!.startsWith('rzp_test_') ? 'test' : 'live'}:${checkoutId}`;
   const { data, error } = await supabase.rpc('create_order', { p_items: items, p_shipping_address: shippingId, p_billing_address: billingId, p_payment_mode: mode, p_checkout_key: key });
-  if (error?.message.startsWith('cod needs')) return { ok: false, error: `Cash on delivery is for orders above ₹${COD_ADVANCE}.` };
+  if (error?.message.startsWith('cod needs')) return { ok: false, error: `Cash on delivery is for orders above ₹${error.message.match(/\d+/)?.[0] ?? COD_ADVANCE}.` };
   if (error) return { ok: false, error: error.message.startsWith('only ') ? `Sorry, ${error.message}.` : 'Could not create your order. Please try again.' };
   const order = Array.isArray(data) ? data[0] : data;
 

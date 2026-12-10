@@ -22,6 +22,7 @@ model products {
   is_new       Boolean    @default(false)
   active       Boolean    @default(true)
   sort         Int        @default(0)
+  cod_advance_paise Int?
   created_at   DateTime   @default(now()) @db.Timestamptz(6)
   variants     variants[]
 }
