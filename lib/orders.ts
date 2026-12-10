@@ -3,7 +3,7 @@ import { supabaseAdmin } from './supabase/admin';
 import { razorpay } from './razorpay';
 import { createVichareShipment } from './vichare';
 
-const TEE_WEIGHT_GRAMS = 250;
+const TEE_WEIGHT_GRAMS = 500; // one packed tee, as on the Vichare label (0.5 kg)
 
 // Called from the checkout callback, the webhook and /admin/payments. Safe to run twice for the same payment.
 export async function settlePayment(rpOrderId: string, rpPaymentId: string) {
