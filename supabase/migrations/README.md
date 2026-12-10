@@ -6,3 +6,4 @@ They are already live; this folder is a record. View them in the dashboard under
 - shipping_setting (2026-12-09): shipping on/off switch used by /admin/settings and create_order
 - idempotent_checkout (2026-12-09): pressing Pay again reuses the same order
 - vichare_booking_and_tracking (2026-12-09): booking lock and tracking details on shipments
+- shipment_courier_tracking_no (2026-12-10): the courier's tracking number next to Vichare's own number

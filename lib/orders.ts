@@ -1,7 +1,7 @@
 import 'server-only';
 import { supabaseAdmin } from './supabase/admin';
 import { razorpay } from './razorpay';
-import { createVichareShipment } from './vichare';
+import { createVichareShipment, courierTrackingUrl } from './vichare';
 
 const TEE_WEIGHT_GRAMS = 500; // one packed tee, as on the Vichare label (0.5 kg)
 
@@ -107,7 +107,10 @@ export async function bookShipment(orderId: string, retry = false): Promise<{ ok
     orderNumber: order.number, amountPaise: order.total_paise, codPaise: order.total_paise - order.paid_paise, email: order.customer_email, address: order.shipping_address,
     items, weightGrams: TEE_WEIGHT_GRAMS * items.reduce((a, x) => a + x.qty, 0),
   });
-  if (res.ok) { await save({ status: 'booked', awb: res.awb, raw: res.raw, last_error: null }); return { ok: true, message: `Booked. AWB ${res.awb}` }; }
+  if (res.ok) {
+    await save({ status: 'booked', awb: res.awb, tracking_no: res.trackingNo, carrier: res.courier, tracking_url: courierTrackingUrl(res.courier, res.trackingNo), raw: res.raw, last_error: null });
+    return { ok: true, message: `Booked. Vichare order ${res.awb}${res.trackingNo ? `, tracking number ${res.trackingNo}` : ''}` };
+  }
   await save({ last_error: res.error, raw: res.raw ?? null, ...(!res.sent && { booking_started_at: before }) });
   return { ok: false, message: res.error };
 }

@@ -7,6 +7,7 @@ import { BookCourier, CheckRazorpay, CollectBalance, RefreshTracking } from '@/c
 import { requireAdmin } from '@/lib/admin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { inrPaise as inr } from '@/lib/money';
+import { courierName } from '@/lib/vichare';
 import { KIND, METHOD, MODE, ORDER_STATUS, PAYMENT_STATUS, label, when } from '@/lib/payments';
 
 export const metadata = { title: 'Payment details | Aesthura admin', robots: { index: false } };
@@ -17,7 +18,7 @@ type Payment = {
   id: string; razorpay_payment_id: string | null; kind: string; status: string; method: string | null; method_detail: string | null; amount_paise: number; fee_paise: number | null; tax_paise: number | null;
   refunded_paise: number; email: string | null; contact: string | null; bank_reference: string | null; error: string | null; recorded_by: string | null; paid_at: string | null; created_at: string; updated_at: string; raw: unknown;
 };
-type Shipment = { status: string; carrier: string; awb: string | null; tracking_url: string | null; last_error: string | null; raw: unknown; booking_started_at: string | null; tracking_status: string | null; tracking_raw: unknown; tracked_at: string | null };
+type Shipment = { status: string; carrier: string; awb: string | null; tracking_no: string | null; tracking_url: string | null; last_error: string | null; raw: unknown; booking_started_at: string | null; tracking_status: string | null; tracking_raw: unknown; tracked_at: string | null };
 
 const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
   <dl className="pay__facts">{rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -88,7 +89,10 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
           <section className="pg__sec">
             <h2 className="pg__h2">Courier</h2>
             <Facts rows={[
-              ['AWB number', ship.awb ? <code>{ship.awb}</code> : 'Not booked yet'],
+              ['Vichare order', ship.awb ? <code>{ship.awb}</code> : 'Not booked yet'],
+              ['Courier', ship.tracking_no && courierName(ship.carrier)],
+              ['Tracking number', ship.tracking_no && (ship.tracking_url
+                ? <a href={ship.tracking_url} target="_blank" rel="noopener noreferrer"><code>{ship.tracking_no}</code></a> : <code>{ship.tracking_no}</code>)],
               ['Reference in Vichare', ship.booking_started_at && <code>AES-{o.number}</code>],
               ['Booking sent', ship.booking_started_at && when(ship.booking_started_at)],
               ['Latest tracking', ship.tracking_status], ['Tracking checked', ship.tracked_at && when(ship.tracked_at)],

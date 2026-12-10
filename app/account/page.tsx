@@ -4,13 +4,15 @@ import Header from '@/components/Header';
 import AddressForm from '@/components/AddressForm';
 import { supabaseServer } from '@/lib/supabase/server';
 import { inrPaise as inr } from '@/lib/money';
+import { courierName } from '@/lib/vichare';
 import { deleteAddress, makeDefault, type Address } from './actions';
 
 export const metadata = { title: 'Your account | Aesthura' };
 const STATUS: Record<string, string> = { pending: 'Awaiting payment', paid: 'Paid, preparing to ship', cod_confirmed: 'Cash on delivery, advance paid', failed: 'Payment failed', cancelled: 'Cancelled', fulfilled: 'Delivered', refunded: 'Refunded' };
 const SHIP: Record<string, string> = { pending: 'Booking courier', booked: 'Courier booked', in_transit: 'On the way', delivered: 'Delivered', failed: 'Delivery problem', returned: 'Returned' };
 
-type Order = { id: string; number: number; status: string; total_paise: number; paid_paise: number; created_at: string; order_items: { name: string; size: string; qty: number }[]; shipments: { status: string; awb: string | null; tracking_url: string | null }[] | { status: string; awb: string | null; tracking_url: string | null } | null };
+type Order = { id: string; number: number; status: string; total_paise: number; paid_paise: number; created_at: string; order_items: { name: string; size: string; qty: number }[]; shipments: Ship[] | Ship | null };
+type Ship = { status: string; awb: string | null; carrier: string | null; tracking_no: string | null; tracking_url: string | null };
 
 export default async function Account() {
   const supabase = await supabaseServer();
@@ -19,7 +21,7 @@ export default async function Account() {
   const [{ data: profile }, { data: addresses }, { data: orders }] = await Promise.all([
     supabase.from('profiles').select('full_name,phone').eq('id', user.id).single(),
     supabase.from('addresses').select('*').order('is_default', { ascending: false }).order('created_at'),
-    supabase.from('orders').select('id,number,status,total_paise,paid_paise,created_at,order_items(name,size,qty),shipments(status,awb,tracking_url)').neq('status', 'pending').order('created_at', { ascending: false }),
+    supabase.from('orders').select('id,number,status,total_paise,paid_paise,created_at,order_items(name,size,qty),shipments(status,awb,carrier,tracking_no,tracking_url)').neq('status', 'pending').order('created_at', { ascending: false }),
   ]);
   return (
     <>
@@ -42,7 +44,7 @@ export default async function Account() {
                   <p className="olist__items">{o.order_items.map((i) => `${i.name} (${i.size}) × ${i.qty}`).join(', ')}</p>
                   <p className="olist__st"><span className={`pill pill--${o.status}`}>{STATUS[o.status] || o.status}</span>
                     {o.status === 'cod_confirmed' && <span className="pill">{inr(o.paid_paise)} paid, {inr(o.total_paise - o.paid_paise)} due on delivery</span>}
-                    {sh && ['paid', 'cod_confirmed'].includes(o.status) && <span className="pill">{SHIP[sh.status] || sh.status}{sh.awb ? ` · AWB ${sh.awb}` : ''}</span>}
+                    {sh && ['paid', 'cod_confirmed'].includes(o.status) && <span className="pill">{SHIP[sh.status] || sh.status}{sh.tracking_no ? ` · ${courierName(sh.carrier)} ${sh.tracking_no}` : ''}</span>}
                     {sh?.tracking_url && <a href={sh.tracking_url} target="_blank" rel="noopener noreferrer">Track parcel</a>}
                   </p>
                 </li>

@@ -15,7 +15,20 @@ export type ShipmentRequest = {
   weightGrams: number;
 };
 // sent: the request may have reached Vichare, so the parcel could exist even though we have no AWB
-export type ShipmentResult = { ok: true; awb: string; raw: unknown } | { ok: false; sent: boolean; error: string; raw?: unknown };
+// awb is Vichare's own number; trackingNo is the courier's number (Xpressbees, Delhivery) that customers can track
+export type ShipmentResult = { ok: true; awb: string; trackingNo: string | null; courier: string; raw: unknown } | { ok: false; sent: boolean; error: string; raw?: unknown };
+
+// The courier's public tracking page for a tracking number, when we know its address
+export function courierTrackingUrl(courier: string | null, no: string | null) {
+  if (!no) return null;
+  const n = encodeURIComponent(no);
+  switch ((courier ?? '').toUpperCase()) {
+    case 'XPRESSBEES': return `https://www.xpressbees.com/shipment/tracking?awbNo=${n}`;
+    case 'DELHIVERY': return `https://www.delhivery.com/track-v2/package/${n}`;
+    default: return null;
+  }
+}
+export const courierName = (c: string | null) => ({ XPRESSBEES: 'Xpressbees', DELHIVERY: 'Delhivery', SHADOWFAX: 'Shadowfax' } as Record<string, string>)[(c ?? '').toUpperCase()] ?? c ?? 'Courier';
 
 const STATE_CODE: Record<string, string> = {
   'Andaman and Nicobar Islands': 'AN', 'Andhra Pradesh': 'AP', 'Arunachal Pradesh': 'AR', Assam: 'AS', Bihar: 'BR', Chandigarh: 'CH', Chhattisgarh: 'CG',
@@ -101,7 +114,7 @@ export async function createVichareShipment(req: ShipmentRequest): Promise<Shipm
     // With an awbNo the order may exist in their portal, so it stays locked until an admin checks and retries; without one nothing was booked.
     const refused = refusal(r.raw);
     if (refused) return { ok: false, sent: !!awb, error: `Vichare refused the booking${awb ? ` (their order ${awb})` : ''}: ${refused}`, raw: r.raw };
-    if (awb) return { ok: true, awb, raw: r.raw };
+    if (awb) return { ok: true, awb, trackingNo: find(r.raw, /^trackingno$/i, (s) => /^[a-z0-9-]{4,40}$/i.test(s)), courier: env('VENDOR').toUpperCase(), raw: r.raw };
     return { ok: false, sent: true, error: `Vichare replied (${r.status}) without an AWB number`, raw: r.raw };
   } catch (e) {
     return { ok: false, sent: true, error: `No clear reply from Vichare: ${e instanceof Error ? e.message : 'request failed'}` };
