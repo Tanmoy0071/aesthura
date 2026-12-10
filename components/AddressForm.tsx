@@ -20,6 +20,7 @@ export default function AddressForm({ onSaved, submit = 'Save address', defaults
       <label className="field field--1"><span className="field__l">State</span>
         <select name="state" autoComplete="address-level1" required defaultValue={v('state', '')} key={v('state', '')}><option value="" disabled>Select</option>{STATES.map((s) => <option key={s}>{s}</option>)}</select>
       </label>
+      <p className="field__l field--4">Please type the name and address in English.</p>
       <label className="check field--4"><input type="checkbox" name="is_default" /> <span>Make this my default address</span></label>
       {state?.error && <p className="form__msg form__msg--err field--4" role="alert">{state.error}</p>}
       <button className="btn btn--line field--4" type="submit" disabled={pending}><span>{pending ? 'Saving' : submit}</span></button>
