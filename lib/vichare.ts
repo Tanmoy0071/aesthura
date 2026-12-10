@@ -2,7 +2,7 @@ import 'server-only';
 
 // Vichare Logistics customer API: books parcels and reads tracking. Settings are the VICHARE_* lines in .env.local.
 // Their document shows the requests but not the replies, so replies are searched for an AWB or status and kept in full.
-const BOOK_URL = 'https://api.vichareloginext.com/ClientApi/PacketBookingClientApi';
+const BOOK_URL = 'https://api.vichareloginext.com/api/ClientApi/PacketBookingClientApi';
 const TRACK_URL = 'https://api.vichareloginext.com/api/ClientApi/GetClientApiTracking';
 
 export type ShipmentRequest = {
@@ -66,7 +66,7 @@ async function post(url: string, body: object) {
 
 export async function createVichareShipment(req: ShipmentRequest): Promise<ShipmentResult> {
   const no = (error: string): ShipmentResult => ({ ok: false, sent: false, error });
-  const gaps = missing([...LOGIN, ...BOOKING, ...(req.codPaise > 0 ? ['COD_PAYMENT_TYPE'] : [])]);
+  const gaps = missing([...LOGIN, ...BOOKING]);
   if (gaps.length) return no(`Vichare is not set up yet. Missing: ${gaps.join(', ')}`);
   const box = env('BOX_CM').split(/x/i).map((s) => Number(s.trim()));
   if (box.length !== 3 || box.some((n) => !(n > 0))) return no('VICHARE_BOX_CM must be length x width x height, like 30x25x5');
@@ -84,7 +84,7 @@ export async function createVichareShipment(req: ShipmentRequest): Promise<Shipm
     Consignee: a.full_name, ConsigneeContactPerson: a.full_name, ConsigneePhoneNo: a.phone, ConsigneeAddress1: a.line1, ConsigneeAddress2: a.line2 ?? '', ConsigneeAddress3: '',
     ConsigneeCountry: 'IN', ConsigneePinCode: a.pincode, ConsigneeState: state, ConsigneeCity: a.city, ConsigneeEmailID: req.email ?? '', ConsigneeKYCTypeName: '', ConsigneeKYCField: '',
     Unit: 'CM', PackageType: 'NONDOC',
-    PaymentType: req.codPaise > 0 ? env('COD_PAYMENT_TYPE') : env('PREPAID_PAYMENT_TYPE') || 'PREPAI', // "PREPAI" is how their document spells it
+    PaymentType: req.codPaise > 0 ? 'COD' : 'PREPAID', // as the Vichare portal shows them; COD amount is what the courier collects
     PaymentTypeAmount: String(req.codPaise / 100),
     Vendor: env('VENDOR'), Service: env('SERVICE'), IsInsurance: 'NO',
     BoxWeight: String(req.weightGrams / 1000), BoxLength: String(box[0]), BoxWidth: String(box[1]), BoxHeight: String(box[2]),
