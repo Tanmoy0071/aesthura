@@ -51,7 +51,7 @@ function find(v: unknown, name: RegExp, ok: (s: string) => boolean): string | nu
 // Vichare's error shape, seen on the tracking API: {"momentDetails":null,"message":"No Record Found","status":"ERROR"}
 function refusal(raw: unknown) {
   const o = raw as { status?: unknown; message?: unknown } | null;
-  return o && typeof o === 'object' && String(o.status).toUpperCase() === 'ERROR' ? String(o.message ?? 'no reason given').slice(0, 300) : null;
+  return o && typeof o === 'object' && String(o.status).toUpperCase() === 'ERROR' ? String(o.message ?? 'no reason given').replace(/\s+/g, ' ').trim().slice(0, 600) : null;
 }
 
 async function post(url: string, body: object) {
@@ -96,10 +96,12 @@ export async function createVichareShipment(req: ShipmentRequest): Promise<Shipm
   try {
     const r = await post(BOOK_URL, body);
     const awb = r.ok ? find(r.raw, /^awb(no|number|code)?$/i, (s) => /^[a-z0-9-]{4,40}$/i.test(s)) : null;
-    if (awb) return { ok: true, awb, raw: r.raw };
-    // Vichare answers {"status":"ERROR","message":"..."} when it refuses a request, so nothing was booked and it is safe to fix and retry
+    // Vichare answers {"status":"ERROR","message":"..."} when it or the courier refuses, sometimes with an awbNo all the same:
+    // {"awbNo":"89482","status":"ERROR","message":"... [ DELHIVERY ] ... insufficient balance. Package might have been partially saved."}
+    // With an awbNo the order may exist in their portal, so it stays locked until an admin checks and retries; without one nothing was booked.
     const refused = refusal(r.raw);
-    if (refused) return { ok: false, sent: false, error: `Vichare refused the booking: ${refused}`, raw: r.raw };
+    if (refused) return { ok: false, sent: !!awb, error: `Vichare refused the booking${awb ? ` (their order ${awb})` : ''}: ${refused}`, raw: r.raw };
+    if (awb) return { ok: true, awb, raw: r.raw };
     return { ok: false, sent: true, error: `Vichare replied (${r.status}) without an AWB number`, raw: r.raw };
   } catch (e) {
     return { ok: false, sent: true, error: `No clear reply from Vichare: ${e instanceof Error ? e.message : 'request failed'}` };
