@@ -8,7 +8,7 @@ import { courierName } from '@/lib/vichare';
 import { deleteAddress, makeDefault, type Address } from './actions';
 
 export const metadata = { title: 'Your account | Aesthura' };
-const STATUS: Record<string, string> = { pending: 'Awaiting payment', paid: 'Paid, preparing to ship', cod_confirmed: 'Cash on delivery, advance paid', failed: 'Payment failed', cancelled: 'Cancelled', fulfilled: 'Delivered', refunded: 'Refunded' };
+const STATUS: Record<string, string> = { pending: 'Awaiting payment', paid: 'Paid, preparing to ship', cod_confirmed: 'Cash on delivery, COD charge paid', failed: 'Payment failed', cancelled: 'Cancelled', fulfilled: 'Delivered', refunded: 'Refunded' };
 const SHIP: Record<string, string> = { pending: 'Booking courier', booked: 'Courier booked', in_transit: 'On the way', delivered: 'Delivered', failed: 'Delivery problem', returned: 'Returned' };
 
 type Order = { id: string; number: number; status: string; total_paise: number; paid_paise: number; created_at: string; order_items: { name: string; size: string; qty: number }[]; shipments: Ship[] | Ship | null };

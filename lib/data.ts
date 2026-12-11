@@ -6,7 +6,7 @@ export type Tee = {
   sizes: string[]; out: string[];
   photos: { front: string; back: string };
   copy: string;
-  codAdvance?: number | null; // test products only: COD advance in rupees instead of the usual one
+  codAdvance?: number | null; // test products only: COD charge in rupees instead of the usual ₹99
 };
 
 export type Look = { id: string; title: string; aura: string; tee: string; styled: string; photo: string };

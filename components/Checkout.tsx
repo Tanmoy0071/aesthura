@@ -5,7 +5,7 @@ import Link from 'next/link';
 import AddressForm from './AddressForm';
 import { inr } from '@/lib/money';
 import type { Address } from '@/app/account/actions';
-import { COD_ADVANCE } from '@/lib/payments';
+import { COD_CHARGE } from '@/lib/payments';
 import { startCheckout, verifyPayment, recordFailedAttempt, type CartLine, type PayMode } from '@/app/checkout/actions';
 
 type Cat = Record<string, { name: string; price: number; img: string; out: string[]; codAdvance: number | null }>;
@@ -28,7 +28,7 @@ const loadScript = () => new Promise<boolean>((res) => {
   s.onload = () => res(true); s.onerror = () => res(false); document.body.append(s);
 });
 
-export default function Checkout({ addresses: initial, catalog, shipping, profile }: { addresses: Address[]; catalog: Cat; shipping: { fee: number; freeFrom: number }; profile: { full_name: string; phone: string } }) {
+export default function Checkout({ addresses: initial, catalog, profile }: { addresses: Address[]; catalog: Cat; profile: { full_name: string; phone: string } }) {
   const router = useRouter();
   const [bag, setBag] = useState<Entry[] | null>(null);
   const [addresses, setAddresses] = useState(initial);
@@ -47,12 +47,12 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
   const save = (b: Entry[]) => { setBag(b); try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* ignore */ } };
 
   const sub = useMemo(() => (bag ?? []).reduce((a, e) => a + catalog[e.id].price * e.qty, 0), [bag, catalog]);
-  const ship = sub >= shipping.freeFrom || sub === 0 ? 0 : shipping.fee;
-  // a test product can carry a smaller COD advance; create_order applies the same rule
-  const advance = useMemo(() => Math.min(COD_ADVANCE, ...(bag ?? []).map((e) => catalog[e.id].codAdvance ?? COD_ADVANCE)), [bag, catalog]);
-  const total = sub + ship, codOk = total > advance;
-  const payMode: PayMode = codOk ? mode : 'online';
-  const now = payMode === 'cod' ? advance : total;
+  // COD: a charge online now on top of the price, then the full price on delivery. Shipping is free.
+  // A test product can carry its own COD charge; create_order applies the same rules.
+  const codCharge = useMemo(() => Math.min(COD_CHARGE, ...(bag ?? []).map((e) => catalog[e.id].codAdvance ?? COD_CHARGE)), [bag, catalog]);
+  const payMode: PayMode = sub > 0 ? mode : 'online';
+  const total = payMode === 'cod' ? sub + codCharge : sub;
+  const now = payMode === 'cod' ? codCharge : total;
   const soldOut = (bag ?? []).filter((e) => catalog[e.id].out.includes(e.size));
 
   const onSaved = useCallback((a: Address) => {
@@ -77,7 +77,7 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
     if (!window.Razorpay) { setBusy(false); return setMsg('Prices have changed. Refresh the page and try again.'); }
     const rzp = new window.Razorpay({
       key: r.keyId, order_id: r.rpOrderId, amount: r.amount, currency: 'INR',
-      name: 'Aesthura', description: payMode === 'cod' ? `Order #${r.orderNumber}, COD advance` : `Order #${r.orderNumber}`, prefill: r.prefill, theme: { color: '#151413' },
+      name: 'Aesthura', description: payMode === 'cod' ? `Order #${r.orderNumber}, COD charge` : `Order #${r.orderNumber}`, prefill: r.prefill, theme: { color: '#151413' },
       handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
         const v = await verifyPayment(resp.razorpay_order_id, resp.razorpay_payment_id, resp.razorpay_signature)
           .catch(() => ({ ok: false as const, error: 'We could not confirm the payment yet. Check your orders before paying again.' }));
@@ -125,9 +125,9 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
             <h2 className="pg__h2">Payment</h2>
             <fieldset className="radios"><legend className="sr">Payment</legend>
               <label className="radio"><input type="radio" name="mode" checked={payMode === 'online'} onChange={() => setMode('online')} />
-                <span><strong>Pay online</strong><br />{inr(total)} now by UPI, card, net banking or wallet.</span></label>
-              <label className="radio"><input type="radio" name="mode" checked={payMode === 'cod'} disabled={!codOk} onChange={() => setMode('cod')} />
-                <span><strong>Cash on delivery</strong><br />{codOk ? `${inr(advance)} online now to confirm the order, ${inr(total - advance)} when it is delivered.` : `For orders above ${inr(advance)}.`}</span></label>
+                <span><strong>Pay online</strong><br />{inr(sub)} now by UPI, card, net banking or wallet.</span></label>
+              <label className="radio"><input type="radio" name="mode" checked={payMode === 'cod'} onChange={() => setMode('cod')} />
+                <span><strong>Cash on delivery</strong><br />{inr(codCharge)} COD charge online now, then {inr(sub)} in cash when it is delivered. {inr(sub + codCharge)} in all.</span></label>
             </fieldset>
           </>
         )}
@@ -156,13 +156,13 @@ export default function Checkout({ addresses: initial, catalog, shipping, profil
         </ul>
         <dl className="co__tot">
           <div><dt>Subtotal</dt><dd>{inr(sub)}</dd></div>
-          <div><dt>Shipping</dt><dd>{ship ? inr(ship) : 'Free'}</dd></div>
+          <div><dt>Shipping</dt><dd>Free</dd></div>
+          {payMode === 'cod' && <div><dt>COD charge</dt><dd>{inr(codCharge)}</dd></div>}
           <div className="co__grand"><dt>Total</dt><dd>{inr(total)}</dd></div>
-          {payMode === 'cod' && <><div><dt>Pay now</dt><dd>{inr(now)}</dd></div><div><dt>Pay on delivery</dt><dd>{inr(total - now)}</dd></div></>}
+          {payMode === 'cod' && <><div><dt>Pay now online</dt><dd>{inr(now)}</dd></div><div><dt>Pay on delivery</dt><dd>{inr(total - now)}</dd></div></>}
         </dl>
-        {ship > 0 && <p className="co__note">Free shipping on orders from {inr(shipping.freeFrom)}.</p>}
         {msg && <p className="form__msg form__msg--err" role="alert">{msg}</p>}
-        <button className="btn btn--ink btn--wide" type="button" onClick={pay} disabled={busy}><span>{total === 0 ? (busy ? 'Placing order' : 'Place ₹0 test order') : busy ? 'Opening Razorpay' : payMode === 'cod' ? `Pay ${inr(now)} advance` : `Pay ${inr(now)}`}</span></button>
+        <button className="btn btn--ink btn--wide" type="button" onClick={pay} disabled={busy}><span>{total === 0 ? (busy ? 'Placing order' : 'Place ₹0 test order') : busy ? 'Opening Razorpay' : payMode === 'cod' ? `Pay ${inr(now)} COD charge` : `Pay ${inr(now)}`}</span></button>
         <p className="co__note">Payments are processed by Razorpay: UPI, cards, net banking and wallets.</p>
       </aside>
     </div>

@@ -4,7 +4,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { razorpay, checkoutSignatureOk } from '@/lib/razorpay';
 import { findEarlierPayment, razorpayOrderFor, settlePayment, syncOrder } from '@/lib/orders';
 import { isAdminEmail } from '@/lib/admin';
-import { COD_ADVANCE } from '@/lib/payments';
 
 export type CartLine = { teeId: string; size: string; qty: number };
 export type PayMode = 'online' | 'cod';
@@ -27,7 +26,7 @@ export async function startCheckout(lines: CartLine[], shippingId: string, billi
   const items = lines.map((l) => ({ variant_id: vs?.find((v) => v.product_id === l.teeId && v.size === l.size)?.id, qty: Math.max(1, Math.min(20, Math.floor(l.qty))) }));
   if (items.some((i) => !i.variant_id)) return { ok: false, error: 'An item in your bag is no longer available. Please remove it.' };
 
-  // ₹0 products and products with their own COD advance are for the owner to test with
+  // ₹0 products and products with their own COD charge are for the owner to test with
   const product = (id?: string) => vs?.find((v) => v.id === id)?.products as unknown as { price_paise: number; cod_advance_paise: number | null } | undefined;
   const isTest = (id?: string) => product(id)?.price_paise === 0 || product(id)?.cod_advance_paise != null;
   if (items.some((i) => isTest(i.variant_id)) && !isAdminEmail(user.email)) return { ok: false, error: 'An item in your bag is not for sale. Please remove it.' };
@@ -39,7 +38,6 @@ export async function startCheckout(lines: CartLine[], shippingId: string, billi
 
   const key = `${process.env.RAZORPAY_KEY_ID!.startsWith('rzp_test_') ? 'test' : 'live'}:${checkoutId}`;
   const { data, error } = await supabase.rpc('create_order', { p_items: items, p_shipping_address: shippingId, p_billing_address: billingId, p_payment_mode: mode, p_checkout_key: key });
-  if (error?.message.startsWith('cod needs')) return { ok: false, error: `Cash on delivery is for orders above ₹${error.message.match(/\d+/)?.[0] ?? COD_ADVANCE}.` };
   if (error) return { ok: false, error: error.message.startsWith('only ') ? `Sorry, ${error.message}.` : 'Could not create your order. Please try again.' };
   const order = Array.isArray(data) ? data[0] : data;
 
