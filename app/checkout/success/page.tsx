@@ -17,7 +17,7 @@ export default async function Success({ searchParams }: { searchParams: Promise<
       <main className="pg pg--narrow">
         <h1 className="pg__h">{paid ? 'Thank you, your order is placed.' : 'We are confirming your payment.'}</h1>
         {data && <p className="pg__sub">Order #{data.number} · {inrPaise(data.total_paise)}</p>}
-        {data && data.status === 'cod_confirmed' && <p className="pg__alt">We received your {inrPaise(data.paid_paise)} advance. Please keep {inrPaise(data.total_paise - data.paid_paise)} ready to pay on delivery.</p>}
+        {data && data.status === 'cod_confirmed' && <p className="pg__alt">We received your {inrPaise(data.paid_paise)} COD charge. Please keep {inrPaise(data.total_paise - data.paid_paise)} ready to pay in cash on delivery. Shipping is free.</p>}
         <p className="pg__alt">{paid ? 'We will email you when it ships. You can follow it in your account.' : 'This usually takes a few seconds. Your account will show the order once Razorpay confirms it.'}</p>
         <p className="pg__alt"><Link className="btn btn--ink" href="/account"><span>View your orders</span></Link></p>
       </main>

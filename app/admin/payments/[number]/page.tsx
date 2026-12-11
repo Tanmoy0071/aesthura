@@ -35,6 +35,7 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
   const payments = (o.payments as Payment[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const ship: Shipment | null = Array.isArray(o.shipments) ? o.shipments[0] ?? null : o.shipments;
   const due = o.total_paise - o.paid_paise;
+  const codCharge = o.total_paise - o.subtotal_paise - o.shipping_paise; // 0 for orders from before the ₹99 COD charge
   const received = payments.filter((p) => p.status === 'captured').reduce((a, p) => a + p.amount_paise, 0);
 
   return (
@@ -116,6 +117,7 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
             <tfoot>
               <tr><td colSpan={4}>Subtotal</td><td className="num">{inr(o.subtotal_paise)}</td></tr>
               <tr><td colSpan={4}>Shipping</td><td className="num">{o.shipping_paise ? inr(o.shipping_paise) : 'Free'}</td></tr>
+              {codCharge > 0 && <tr><td colSpan={4}>COD charge, paid online</td><td className="num">{inr(codCharge)}</td></tr>}
               <tr><td colSpan={4}><strong>Total</strong></td><td className="num"><strong>{inr(o.total_paise)}</strong></td></tr>
             </tfoot>
           </table></div>
@@ -127,7 +129,7 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
             ['How they chose to pay', o.payment_mode === 'online' ? 'Full amount online' : label(MODE, o.payment_mode)],
             ['Due online at checkout', inr(o.pay_now_paise)],
             ['Order placed', when(o.created_at)],
-            [o.payment_mode === 'cod' ? 'Advance confirmed' : 'Payment confirmed', when(o.paid_at)],
+            [o.payment_mode === 'cod' ? 'COD charge confirmed' : 'Payment confirmed', when(o.paid_at)],
             ['Balance collected', o.payment_mode === 'cod' && when(o.cod_collected_at)],
             ['Razorpay order ID', o.razorpay_order_id ? <code>{o.razorpay_order_id}</code> : 'None'],
             ['Customer email', o.customer_email],
