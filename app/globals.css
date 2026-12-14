@@ -51,7 +51,7 @@ svg path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: 
 .rw__stage { position: relative; z-index: 1; isolation: isolate; flex: 1; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .rw__stage.is-drag { cursor: grabbing; }
 .rw__floor { position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(to top, #f3f2ef 0%, rgba(243, 242, 239, 0) 100%); }
-.rw__aura { position: absolute; left: var(--ax, 50%); bottom: 18px; width: calc(var(--mh, 400px) * .78); aspect-ratio: 1; border-radius: 50%; translate: -50% 8%; background: radial-gradient(closest-side, var(--aura) 0%, color-mix(in srgb, var(--aura) 60%, transparent) 45%, transparent 100%); opacity: .95; pointer-events: none; }
+.rw__aura { position: absolute; left: 50%; bottom: 18px; width: calc(var(--mh, 400px) * .78); aspect-ratio: 1; border-radius: 50%; translate: -50% 8%; background: radial-gradient(closest-side, var(--aura) 0%, color-mix(in srgb, var(--aura) 60%, transparent) 45%, transparent 100%); opacity: .95; pointer-events: none; }
 .rw__actors { position: absolute; inset: 0; }
 .rw__body { position: absolute; left: 0; bottom: 0; height: var(--mh, 400px); aspect-ratio: 900 / 1500; transform-origin: 50% 100%; will-change: transform, filter, opacity; -webkit-tap-highlight-color: transparent; }
 html.js .rw__body { opacity: 0; }
@@ -241,11 +241,15 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 8px; }
   .nav__a[aria-current], .nav__a[data-dialog='about'] { display: none; }
   .nav__a { padding: 12px 10px; }
   .rw { display: block; height: auto; min-height: 0; }
-  .rw__head { padding: 24px 20px 0; }
-  .rw__intro { font-size: 15px; }
+  .rw__head { padding: 20px 20px 0; gap: 4px; }
+  .rw__h1 { font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
+  .rw__intro { font-size: 13px; max-width: none; }
   .rw__stage { flex: none; height: min(66svh, 560px); }
   .rw__drag { display: none; }
-  .rw__controls { padding: 6px 8px 8px; gap: 4px; }
+  .rw__controls { padding: 0 8px 4px; justify-content: center; }
+  .rw__icon[data-prev], .rw__icon[data-next] { display: none; }
+  .rw__icon[data-auto] { position: absolute; right: 8px; }
+  .rw__ticks { flex: 0 1 160px; }
   .rw__tl, .rw__tn { display: none; }
   .rw__tick { padding: 20px 0; display: block; }
   .rw__bar { margin: 0; }

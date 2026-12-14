@@ -1,4 +1,4 @@
-// Aesthura runway engine: the turning ring (desktop) or walking line (phone), the look detail with the tee pin,
+// Aesthura runway engine: the turning ring (desktop) or centred line-up (phone), the look detail with the tee pin,
 // the panel, and a styling bag in localStorage. One clock: gsap.ticker. Returns a cleanup for React.
 import { gsap as G } from 'gsap';
 import { inr as money } from './money';
@@ -117,8 +117,7 @@ export function initRunway(D: RunwayData) {
     S.mh = S.mobile ? Math.max(220, S.H - 44) : Math.max(220, Math.round((S.H - 34 - 18) / 1.08));
     S.bw = S.mh * D.ar;
     stage.style.setProperty('--mh', S.mh + 'px');
-    stage.style.setProperty('--ax', S.mobile ? '30%' : '50%');
-    S.unit = S.mobile ? S.W * 0.36 : Math.max(120, S.W * 0.3);
+    S.unit = S.mobile ? S.W * 0.44 : Math.max(120, S.W * 0.3);
     S.dirty = true;
   }
   function put(b: Body, x: number, bottom: number, scale: number, op: number, blur: number, z: number) {
@@ -148,16 +147,10 @@ export function initRunway(D: RunwayData) {
         put(b, cx + R * Math.sin(phi) * persp, H - (horizon + (floor - horizon) * persp), scale, clamp((Math.cos(phi) + 0.55) / 0.3, 0, 1), blur, Math.round(scale * 1000));
       }
     } else {
-      // a line walking toward you: the next look waits up and to the right
+      // a line-up: the look in the middle, its neighbours a step behind and cut off by the screen edges
       for (const b of bodies) {
-        const k = rel(b.a, S.cur);
-        if (k < 0) {
-          const e = Math.min(-k, 1.4);
-          put(b, W * (0.3 - 0.55 * e), 22 - 18 * e, 1 + 0.14 * e, Math.max(0, 1 - 1.05 * e), 4 * Math.min(e, 1), 1100);
-        } else {
-          const op = k <= 3 ? 1 - 0.12 * k : clamp((4.3 - k) * 0.5, 0, 1);
-          put(b, W * (0.3 + 0.34 * k), 22 + 26 * k, 0.76 ** k, op, Math.min(0.9 * k, 3.2), 1000 - Math.round(10 * k));
-        }
+        const k = rel(b.a, S.cur), e = Math.abs(k), s = Math.min(e, 1);
+        put(b, W / 2 + S.unit * k, 22 + 14 * s, 1 - 0.14 * s, clamp(2.5 - e, 0, 1), 1.2 * s, 1000 - Math.round(100 * e));
       }
     }
   }
@@ -271,7 +264,9 @@ export function initRunway(D: RunwayData) {
   on(actors, 'click', (e: MouseEvent) => {
     const el = (e.target as Element).closest('[data-body]');
     if (!el || suppress) return;
-    const b = bodies.find((x) => x.el === el)!, k = rel(b.a, S.target);
+    const b = bodies.find((x) => x.el === el)!;
+    // on the phone the photos' clear margins overlap, so a tap goes by where it lands (a keyboard press has detail 0)
+    const k = S.mobile && e.detail ? Math.round((e.clientX - stage.getBoundingClientRect().left - S.W / 2) / S.unit) : rel(b.a, S.target);
     engage();
     if (k === 0) openZoom(); else moveTo(Math.round(S.target) + k);
   });
