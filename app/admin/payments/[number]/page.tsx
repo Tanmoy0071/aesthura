@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Header from '@/components/Header';
 import AdminNav from '@/components/AdminNav';
-import { BookCourier, CheckRazorpay, CollectBalance, RefreshTracking } from '@/components/PaymentActions';
+import { BookCourier, CheckRazorpay, CollectBalance, RefreshTracking, SendEmail } from '@/components/PaymentActions';
 import { requireAdmin } from '@/lib/admin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { inrPaise as inr } from '@/lib/money';
@@ -18,7 +18,7 @@ type Payment = {
   id: string; razorpay_payment_id: string | null; kind: string; status: string; method: string | null; method_detail: string | null; amount_paise: number; fee_paise: number | null; tax_paise: number | null;
   refunded_paise: number; email: string | null; contact: string | null; bank_reference: string | null; error: string | null; recorded_by: string | null; paid_at: string | null; created_at: string; updated_at: string; raw: unknown;
 };
-type Shipment = { status: string; carrier: string; awb: string | null; tracking_no: string | null; tracking_url: string | null; last_error: string | null; raw: unknown; booking_started_at: string | null; tracking_status: string | null; tracking_raw: unknown; tracked_at: string | null };
+type Shipment = { status: string; carrier: string; awb: string | null; tracking_no: string | null; tracking_url: string | null; last_error: string | null; raw: unknown; booking_started_at: string | null; tracking_status: string | null; tracking_raw: unknown; tracked_at: string | null; tracking_emailed_at: string | null };
 
 const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
   <dl className="pay__facts">{rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -133,9 +133,11 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
             ['Balance collected', o.payment_mode === 'cod' && when(o.cod_collected_at)],
             ['Razorpay order ID', o.razorpay_order_id ? <code>{o.razorpay_order_id}</code> : 'None'],
             ['Customer email', o.customer_email],
+            ['Order number emailed', when(o.order_emailed_at)], ['Tracking number emailed', when(ship?.tracking_emailed_at)],
             ['Deliver to', address(o.shipping_address)],
             ['Bill to', address(o.billing_address)],
           ].map(([k, v]) => [k, v === false ? null : v] as [string, ReactNode])} />
+          {['paid', 'cod_confirmed', 'fulfilled'].includes(o.status) && <div className="pg__alt"><SendEmail number={o.number} sent={!!o.order_emailed_at} /></div>}
         </section>
       </main>
     </>

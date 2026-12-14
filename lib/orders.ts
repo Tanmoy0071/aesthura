@@ -2,6 +2,7 @@ import 'server-only';
 import { supabaseAdmin } from './supabase/admin';
 import { razorpay } from './razorpay';
 import { createVichareShipment, courierTrackingUrl } from './vichare';
+import { emailCustomer } from './email';
 
 const TEE_WEIGHT_GRAMS = 500; // one packed tee, as on the Vichare label (0.5 kg)
 
@@ -23,7 +24,10 @@ export async function settlePayment(rpOrderId: string, rpPaymentId: string) {
   if (error) throw new Error(error.message);
   const row = Array.isArray(data) ? data[0] : data;
   // the payment stands even if booking the courier fails; /admin/payments shows why and can book it later
-  if (row?.newly_paid) await bookShipment(row.order_id).catch((e) => console.error('book shipment', e));
+  if (row?.newly_paid) {
+    await bookShipment(row.order_id).catch((e) => console.error('book shipment', e));
+    await emailCustomer(row.order_id).catch((e) => console.error('customer email', e)); // nothing left to send if booking already did
+  }
   return { state: 'paid' as const, orderId: row?.order_id as string };
 }
 
@@ -109,6 +113,7 @@ export async function bookShipment(orderId: string, retry = false): Promise<{ ok
   });
   if (res.ok) {
     await save({ status: 'booked', awb: res.awb, tracking_no: res.trackingNo, carrier: res.courier, tracking_url: courierTrackingUrl(res.courier, res.trackingNo), raw: res.raw, last_error: null });
+    await emailCustomer(orderId).catch((e) => console.error('customer email', e));
     return { ok: true, message: `Booked. Vichare order ${res.awb}${res.trackingNo ? `, tracking number ${res.trackingNo}` : ''}` };
   }
   await save({ last_error: res.error, raw: res.raw ?? null, ...(!res.sent && { booking_started_at: before }) });

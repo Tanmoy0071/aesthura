@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { bookShipment, syncOrder } from '@/lib/orders';
+import { emailCustomer } from '@/lib/email';
 import { trackVichareShipment } from '@/lib/vichare';
 import type { FormState } from '@/lib/forms';
 
@@ -49,6 +50,17 @@ export async function bookCourier(_: FormState, fd: FormData): Promise<FormState
     refresh(number);
     return r.ok ? { ok: r.message } : { error: r.message };
   } catch (e) { console.error('book courier', e); return { error: 'Could not book the courier. Check the Vichare dashboard before trying again.' }; }
+}
+
+export async function sendEmail(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const number = Number(fd.get('number')) || 0, id = await orderId(number);
+  if (!id) return { error: 'Order not found.' };
+  try {
+    const r = await emailCustomer(id, true);
+    refresh(number);
+    return r.ok ? { ok: r.message } : { error: r.message };
+  } catch (e) { console.error('send email', e); return { error: 'Could not send the email. Please try again.' }; }
 }
 
 // For a parcel booked in Vichare's own dashboard, or whose reply we could not read

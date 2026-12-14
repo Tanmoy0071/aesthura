@@ -1,6 +1,6 @@
 'use client';
 import { useActionState } from 'react';
-import { bookCourier, checkRazorpay, collectBalance, refreshTracking, saveAwb } from '@/app/admin/payments/actions';
+import { bookCourier, checkRazorpay, collectBalance, refreshTracking, saveAwb, sendEmail } from '@/app/admin/payments/actions';
 import type { FormState } from '@/lib/forms';
 
 const Msg = ({ s }: { s: FormState }) => (s?.error || s?.ok ? <p className={`form__msg form__msg--${s.error ? 'err' : 'ok'}`} role="status">{s.error || s.ok}</p> : null);
@@ -63,6 +63,17 @@ export function BookCourier({ number, retry }: { number: number; retry: boolean 
         <Msg s={awbState} />
       </form>
     </div>
+  );
+}
+
+export function SendEmail({ number, sent }: { number: number; sent: boolean }) {
+  const [state, run, pending] = useActionState(sendEmail, undefined);
+  return (
+    <form action={run} className="pay__check">
+      <input type="hidden" name="number" value={number} />
+      <button className="btn btn--line" type="submit" disabled={pending}><span>{pending ? 'Sending' : sent ? 'Email the customer again' : 'Email the customer'}</span></button>
+      <Msg s={state} />
+    </form>
   );
 }
 
