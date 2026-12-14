@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-// Keeps the Supabase session fresh and sends signed-out visitors from /account and /checkout to /login.
+// Keeps the admin session fresh. Customers have no accounts; each admin page checks the admin itself.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
@@ -14,14 +14,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  if (!data.user && (path.startsWith('/account') || path.startsWith('/checkout'))) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login'; url.search = `?next=${encodeURIComponent(path)}`;
-    return NextResponse.redirect(url);
-  }
+  await supabase.auth.getUser();
   return response;
 }
 
-export const config = { matcher: ['/account/:path*', '/checkout/:path*', '/login', '/signup', '/auth/:path*', '/admin/:path*'] };
+export const config = { matcher: ['/auth/:path*', '/admin/:path*'] };

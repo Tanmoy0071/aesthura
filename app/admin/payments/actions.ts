@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { bookShipment, syncOrder } from '@/lib/orders';
 import { trackVichareShipment } from '@/lib/vichare';
-import type { FormState } from '@/app/auth/actions';
+import type { FormState } from '@/lib/forms';
 
 const refresh = (n: number) => { revalidatePath('/admin/payments'); revalidatePath(`/admin/payments/${n}`); };
 

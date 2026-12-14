@@ -1,7 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { bookCourier, checkRazorpay, collectBalance, refreshTracking, saveAwb } from '@/app/admin/payments/actions';
-import type { FormState } from '@/app/auth/actions';
+import type { FormState } from '@/lib/forms';
 
 const Msg = ({ s }: { s: FormState }) => (s?.error || s?.ok ? <p className={`form__msg form__msg--${s.error ? 'err' : 'ok'}`} role="status">{s.error || s.ok}</p> : null);
 

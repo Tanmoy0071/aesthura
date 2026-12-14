@@ -1,16 +1,15 @@
 'use client';
 import { useActionState } from 'react';
-import type { FormState } from '@/app/auth/actions';
+import type { FormState } from '@/lib/forms';
 
 type Field = { name: string; label: string; type?: string; autoComplete?: string; inputMode?: 'tel' | 'email' | 'text'; hint?: string };
 
-export default function AuthForm({ action, fields, submit, next }: {
-  action: (s: FormState, fd: FormData) => Promise<FormState>; fields: Field[]; submit: string; next?: string;
+export default function AuthForm({ action, fields, submit }: {
+  action: (s: FormState, fd: FormData) => Promise<FormState>; fields: Field[]; submit: string;
 }) {
   const [state, run, pending] = useActionState(action, undefined);
   return (
     <form className="form" action={run} noValidate>
-      {next && <input type="hidden" name="next" value={next} />}
       {fields.map((f) => (
         <label key={f.name} className="field">
           <span className="field__l">{f.label}</span>

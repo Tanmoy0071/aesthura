@@ -170,7 +170,7 @@ export default async function Page() {
       <dialog className="sheet sheet--left" id="about" aria-labelledby="ab-h">
         <div className="sheet__head"><h2 id="ab-h">About Aesthura</h2><button className="rw__close" type="button" data-close aria-label="Close about"><X /></button></div>
         <p className="ab__lead">Aesthura makes tees. The runway shows each one styled on a model, turning on a loop.</p>
-        <p className="ab__p">The denim and shoes on the runway are styling only. The tees are the pieces you can buy. Sign in, add a delivery address and pay with Razorpay.</p>
+        <p className="ab__p">The denim and shoes on the runway are styling only. The tees are the pieces you can buy. Add your delivery address and pay with Razorpay. No account needed.</p>
       </dialog>
 
       <div className="toast" role="status" data-toast />

@@ -1,4 +1,4 @@
-// Payment wording and rules shared by checkout, the account page and /admin/payments.
+// Payment wording and rules shared by checkout and /admin/payments.
 export const COD_CHARGE = 99; // rupees paid online at checkout on top of the price, the full price is paid on delivery; place_order in the database uses the same amount
 
 export const MODE: Record<string, string> = { online: 'Paid online', cod: 'Cash on delivery', free: 'Free test order' };

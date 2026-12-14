@@ -44,17 +44,17 @@ export async function razorpayOrderFor(order: { order_id: string; order_number: 
 }
 
 // Has this bag been paid for already, in an earlier try whose confirmation never reached us? Asks Razorpay and settles it if so.
-export async function findEarlierPayment(userId: string, checkoutKey: string, orderId: string) {
+export async function findEarlierPayment(checkoutKey: string, orderId: string) {
   const db = supabaseAdmin();
   const { data: cur, error } = await db.from('orders').select('items_hash').eq('id', orderId).single();
   if (error) throw new Error(error.message);
-  const { data: tries, error: e } = await db.from('orders').select('number,razorpay_order_id').eq('user_id', userId).eq('checkout_key', checkoutKey).eq('items_hash', cur.items_hash)
+  const { data: tries, error: e } = await db.from('orders').select('id,number,razorpay_order_id').eq('checkout_key', checkoutKey).eq('items_hash', cur.items_hash)
     .in('status', ['pending', 'failed']).not('razorpay_order_id', 'is', null);
   if (e) throw new Error(e.message);
   for (const t of tries) {
     const { items } = await razorpay().orders.fetchPayments(t.razorpay_order_id);
     const paid = items.find((p) => p.status === 'captured') ?? items.find((p) => p.status === 'authorized');
-    if (paid) return { number: t.number as number, state: (await settlePayment(t.razorpay_order_id, paid.id)).state };
+    if (paid) return { id: t.id as string, number: t.number as number, state: (await settlePayment(t.razorpay_order_id, paid.id)).state };
   }
   return null;
 }

@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import AddressForm from './AddressForm';
+import AddressFields from './AddressFields';
 import { inr } from '@/lib/money';
-import type { Address } from '@/app/account/actions';
+import { checkAddress, validEmail, type AddressInput } from '@/lib/address';
 import { COD_CHARGE } from '@/lib/payments';
 import { startCheckout, verifyPayment, recordFailedAttempt, type CartLine, type PayMode } from '@/app/checkout/actions';
 
@@ -28,14 +28,14 @@ const loadScript = () => new Promise<boolean>((res) => {
   s.onload = () => res(true); s.onerror = () => res(false); document.body.append(s);
 });
 
-export default function Checkout({ addresses: initial, catalog, profile }: { addresses: Address[]; catalog: Cat; profile: { full_name: string; phone: string } }) {
+// "shipping_city" -> city
+const readAddress = (fd: FormData, kind: 'shipping' | 'billing') =>
+  Object.fromEntries(['full_name', 'phone', 'line1', 'line2', 'city', 'state', 'pincode'].map((k) => [k, String(fd.get(`${kind}_${k}`) ?? '')])) as AddressInput;
+
+export default function Checkout({ catalog }: { catalog: Cat }) {
   const router = useRouter();
   const [bag, setBag] = useState<Entry[] | null>(null);
-  const [addresses, setAddresses] = useState(initial);
-  const [shipId, setShipId] = useState(initial[0]?.id ?? '');
   const [same, setSame] = useState(true);
-  const [billId, setBillId] = useState(initial[0]?.id ?? '');
-  const [adding, setAdding] = useState(!initial.length);
   const [mode, setMode] = useState<PayMode>('online');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -55,23 +55,24 @@ export default function Checkout({ addresses: initial, catalog, profile }: { add
   const now = payMode === 'cod' ? codCharge : total;
   const soldOut = (bag ?? []).filter((e) => catalog[e.id].out.includes(e.size));
 
-  const onSaved = useCallback((a: Address) => {
-    setAddresses((xs) => [a, ...xs.filter((x) => x.id !== a.id)]);
-    setShipId(a.id); if (same) setBillId(a.id); setAdding(false);
-  }, [same]);
-
-  async function pay() {
+  async function pay(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (busy) return;
+    const fd = new FormData(ev.currentTarget);
     setMsg('');
     if (!bag?.length) return setMsg('Your bag is empty.');
     if (soldOut.length) return setMsg('Remove the sold out items first.');
-    if (!shipId) return setMsg('Add a delivery address.');
-    const billing = same ? shipId : billId;
-    if (!billing) return setMsg('Choose a billing address.');
+    // the server checks all of this again
+    const email = String(fd.get('email') ?? '').trim(), shipping = readAddress(fd, 'shipping'), billing = same ? null : readAddress(fd, 'billing');
+    if (!validEmail(email)) return setMsg('Enter your email address.');
+    const bad = checkAddress(shipping).error, badBill = billing && checkAddress(billing).error;
+    if (bad) return setMsg(bad);
+    if (badBill) return setMsg(`Billing address: ${badBill}`);
     setBusy(true);
     const ok = total === 0 || await loadScript();
     if (!ok) { setBusy(false); return setMsg('Could not load Razorpay. Check your connection and try again.'); }
     const lines: CartLine[] = bag.map((e) => ({ teeId: e.id, size: e.size, qty: e.qty }));
-    const r = await startCheckout(lines, shipId, billing, payMode, checkoutId()).catch(() => ({ ok: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
+    const r = await startCheckout(lines, { email, shipping, billing }, payMode, checkoutId()).catch(() => ({ ok: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     if (!r.ok) { setBusy(false); return setMsg(r.error); }
     if (r.done) { save([]); endCheckout(); return router.push(`/checkout/success?order=${r.orderNumber}`); }
     if (!window.Razorpay) { setBusy(false); return setMsg('Prices have changed. Refresh the page and try again.'); }
@@ -96,29 +97,20 @@ export default function Checkout({ addresses: initial, catalog, profile }: { add
   if (bag === null) return <p className="pg__empty">Loading your bag</p>;
   if (!bag.length) return <p className="pg__empty">Your bag is empty. <Link href="/">Back to the runway</Link></p>;
 
-  const addrLabel = (a: Address) => `${a.full_name}, ${a.line1}${a.line2 ? `, ${a.line2}` : ''}, ${a.city}, ${a.state} ${a.pincode} · ${a.phone}`;
   return (
     <div className="co">
       <section className="co__main">
-        <h2 className="pg__h2">Delivery address</h2>
-        {addresses.length > 0 && (
-          <fieldset className="radios"><legend className="sr">Delivery address</legend>
-            {addresses.map((a) => (
-              <label key={a.id} className="radio"><input type="radio" name="ship" checked={shipId === a.id} onChange={() => setShipId(a.id)} /><span>{addrLabel(a)}</span></label>
-            ))}
-          </fieldset>
-        )}
-        {adding ? <AddressForm onSaved={onSaved} submit="Save and use this address" defaults={profile} /> : <button className="lnk" type="button" onClick={() => setAdding(true)}>Add a new address</button>}
+        <form id="details" onSubmit={pay} noValidate>
+          <h2 className="pg__h2">Contact</h2>
+          <label className="field"><span className="field__l">Email</span><input name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} required /></label>
 
-        <h2 className="pg__h2">Billing address</h2>
-        <label className="check"><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} /> <span>Same as delivery address</span></label>
-        {!same && (
-          <fieldset className="radios"><legend className="sr">Billing address</legend>
-            {addresses.map((a) => (
-              <label key={a.id} className="radio"><input type="radio" name="bill" checked={billId === a.id} onChange={() => setBillId(a.id)} /><span>{addrLabel(a)}</span></label>
-            ))}
-          </fieldset>
-        )}
+          <h2 className="pg__h2">Delivery address</h2>
+          <AddressFields kind="shipping" />
+
+          <h2 className="pg__h2">Billing address</h2>
+          <label className="check"><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} /> <span>Same as delivery address</span></label>
+          {!same && <AddressFields kind="billing" />}
+        </form>
 
         {total > 0 && (
           <>
@@ -162,7 +154,7 @@ export default function Checkout({ addresses: initial, catalog, profile }: { add
           {payMode === 'cod' && <><div><dt>Pay now online</dt><dd>{inr(now)}</dd></div><div><dt>Pay on delivery</dt><dd>{inr(total - now)}</dd></div></>}
         </dl>
         {msg && <p className="form__msg form__msg--err" role="alert">{msg}</p>}
-        <button className="btn btn--ink btn--wide" type="button" onClick={pay} disabled={busy}><span>{total === 0 ? (busy ? 'Placing order' : 'Place ₹0 test order') : busy ? 'Opening Razorpay' : payMode === 'cod' ? `Pay ${inr(now)} COD charge` : `Pay ${inr(now)}`}</span></button>
+        <button className="btn btn--ink btn--wide" type="submit" form="details" disabled={busy}><span>{total === 0 ? (busy ? 'Placing order' : 'Place ₹0 test order') : busy ? 'Opening Razorpay' : payMode === 'cod' ? `Pay ${inr(now)} COD charge` : `Pay ${inr(now)}`}</span></button>
         <p className="co__note">Payments are processed by Razorpay: UPI, cards, net banking and wallets.</p>
       </aside>
     </div>

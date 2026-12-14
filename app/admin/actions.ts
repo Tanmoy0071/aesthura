@@ -1,13 +1,12 @@
 'use server';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { prisma } from '@/lib/prisma';
 import { isAdminEmail, requireAdmin } from '@/lib/admin';
-import type { FormState } from '@/app/auth/actions';
-
-const keep = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([k, v]) => k !== 'password' && typeof v === 'string')) as Record<string, string>;
+import { keep, type FormState } from '@/lib/forms';
 
 export async function adminLogin(_: FormState, fd: FormData): Promise<FormState> {
   const email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || '');
@@ -20,6 +19,25 @@ export async function adminLogin(_: FormState, fd: FormData): Promise<FormState>
     return { error: 'This account is not an admin.', values: keep(fd) };
   }
   redirect('/admin');
+}
+
+export async function adminForgot(_: FormState, fd: FormData): Promise<FormState> {
+  const email = String(fd.get('email') || '').trim();
+  if (!email) return { error: 'Enter your email.', values: keep(fd) };
+  if (isAdminEmail(email)) {
+    const h = await headers(), origin = process.env.NEXT_PUBLIC_SITE_URL || h.get('origin') || `https://${h.get('host')}`;
+    const { error } = await (await supabaseServer()).auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback` });
+    if (error) console.error('admin reset', error);
+  }
+  return { ok: 'If that email is an admin, a reset link is on its way.' }; // the same for everyone, so it gives no emails away
+}
+
+export async function adminPassword(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const password = String(fd.get('password') || '');
+  if (password.length < 8) return { error: 'Use a password of at least 8 characters.' };
+  const { error } = await (await supabaseServer()).auth.updateUser({ password });
+  return error ? { error: error.message } : { ok: 'Password updated.' };
 }
 
 const MAX_PHOTO = 5 * 1024 * 1024;

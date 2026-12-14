@@ -6,9 +6,15 @@ import { supabaseServer } from './supabase/server';
 export const isAdminEmail = (email?: string | null) =>
   !!email && (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
 
-export async function requireAdmin() {
+// The signed-in admin, or null for everyone else
+export async function currentAdmin() {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || !isAdminEmail(user.email)) redirect('/admin/login');
+  return user && isAdminEmail(user.email) ? user : null;
+}
+
+export async function requireAdmin() {
+  const user = await currentAdmin();
+  if (!user) redirect('/admin/login');
   return user;
 }

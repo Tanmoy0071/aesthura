@@ -20,6 +20,7 @@ export default async function Admin() {
           <div><h1 className="pg__h">Products</h1><p className="pg__sub">Signed in as {user.email}</p></div>
           <div className="adm__acts">
             <Link className="btn btn--ink" href="/admin/products/new"><span>Add product</span></Link>
+            <Link className="btn btn--line" href="/admin/password"><span>Change password</span></Link>
             <form action="/auth/signout" method="post"><button className="btn btn--line" type="submit"><span>Sign out</span></button></form>
           </div>
         </div>
