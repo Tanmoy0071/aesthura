@@ -5,7 +5,8 @@ import { courierName } from './vichare';
 
 // Emails to customers through Resend. Nothing is sent until RESEND_API_KEY is set and the sender's domain is verified there.
 const FROM = () => process.env.EMAIL_FROM || 'Aesthura <orders@aesthura.in>';
-const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.aesthura.in').replace(/\/$/, '');
+// customers cannot open localhost, so emails sent while running on a computer link to the live site too
+const SITE = () => (/^https:/.test(process.env.NEXT_PUBLIC_SITE_URL ?? '') ? process.env.NEXT_PUBLIC_SITE_URL! : 'https://www.aesthura.in').replace(/\/$/, '');
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 type Ship = { carrier: string | null; tracking_no: string | null; tracking_url: string | null; tracking_emailed_at: string | null };
