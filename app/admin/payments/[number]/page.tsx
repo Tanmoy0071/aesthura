@@ -129,7 +129,7 @@ export default async function PaymentDetail({ params }: { params: Promise<{ numb
             ['How they chose to pay', o.payment_mode === 'online' ? 'Full amount online' : label(MODE, o.payment_mode)],
             ['Due online at checkout', inr(o.pay_now_paise)],
             ['Order placed', when(o.created_at)],
-            [o.payment_mode === 'cod' ? 'COD charge confirmed' : 'Payment confirmed', when(o.paid_at)],
+            [o.payment_mode === 'cod' ? 'Online part confirmed' : 'Payment confirmed', when(o.paid_at)],
             ['Balance collected', o.payment_mode === 'cod' && when(o.cod_collected_at)],
             ['Razorpay order ID', o.razorpay_order_id ? <code>{o.razorpay_order_id}</code> : 'None'],
             ['Customer email', o.customer_email],

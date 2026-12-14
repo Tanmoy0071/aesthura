@@ -48,7 +48,7 @@ export default function Checkout({ addresses: initial, catalog, profile }: { add
 
   const sub = useMemo(() => (bag ?? []).reduce((a, e) => a + catalog[e.id].price * e.qty, 0), [bag, catalog]);
   // COD: a charge online now on top of the price, then the full price on delivery. Shipping is free.
-  // A test product can carry its own COD charge; create_order applies the same rules.
+  // A test product can carry its own COD charge; place_order in the database applies the same rules.
   const codCharge = useMemo(() => Math.min(COD_CHARGE, ...(bag ?? []).map((e) => catalog[e.id].codAdvance ?? COD_CHARGE)), [bag, catalog]);
   const payMode: PayMode = sub > 0 ? mode : 'online';
   const total = payMode === 'cod' ? sub + codCharge : sub;
