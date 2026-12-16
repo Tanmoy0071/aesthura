@@ -120,6 +120,16 @@ html:not(.js) .rw__body:not(:first-child) { display: none; }
 .rw__look[hidden] { display: none; }
 .rw__look-head { padding: 18px 32px 6px; }
 .rw__look-n { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.rw__look-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rw__chart { flex: none; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0 2px; }
+.rw__chart:hover { color: var(--muted); }
+.sheet.sheet--chart { width: min(var(--panel), 100%); }
+.chart { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.chart th, .chart td { padding: 14px 8px; border-bottom: 1px solid var(--line); text-align: center; font-size: 15px; }
+.chart thead th { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.chart tbody th { text-align: left; font-weight: 600; }
+.chart thead th:first-child { text-align: left; }
+.chart__note { font-size: 13px; color: var(--muted); }
 .rw__look-title { font-size: 22px; font-weight: 500; letter-spacing: -.02em; margin-top: 2px; }
 .rw__look-note { font-size: 14px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
 .rw__items { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 32px 20px; scrollbar-width: thin; }
@@ -365,6 +375,12 @@ a.btn { text-decoration: none; }
 .adm__thumb { width: 64px; height: 80px; object-fit: cover; background: var(--line); }
 .adm__photo { grid-template-columns: auto 1fr; align-items: end; gap: 14px; }
 .adm__photo img { width: 72px; height: 90px; object-fit: cover; background: var(--line); }
+.ro { display: grid; gap: 18px; margin-top: 18px; }
+.ro__list { display: grid; gap: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ro__i { display: grid; grid-template-columns: 32px 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ro__n { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ro__i img { width: 48px; height: 80px; object-fit: contain; background: var(--tile); }
+.ro__name { font-weight: 500; }
 .adm__photos { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 10px; padding: 0; list-style: none; }
 .adm__photos li { position: relative; display: grid; gap: 6px; justify-items: center; }
 .adm__photos img { width: 96px; height: 120px; object-fit: contain; background: var(--line); }

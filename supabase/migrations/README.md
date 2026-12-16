@@ -12,3 +12,4 @@ They are already live; this folder is a record. View them in the dashboard under
 - cod_charge_free_shipping (2026-12-14): COD is a Rs 99 charge online plus the full price on delivery; shipping is free on every order
 - customer_emails (2026-12-15): when the order and tracking emails were sent
 - product_images_gallery (2026-12-16): any number of product photos (images), replacing front/back
+- product_size_chart (2026-12-16): size chart per product, shown from the look panel

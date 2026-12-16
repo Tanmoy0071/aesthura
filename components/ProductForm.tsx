@@ -5,7 +5,7 @@ import { photoUploadLink, saveProduct } from '@/app/admin/actions';
 
 type P = {
   id: string; name: string; price: string; copy: string; styled: string; aura: string; is_new: boolean; active: boolean;
-  sort: string; sizes: string; images: string[]; runway_photo: string;
+  sort: string; sizes: string; images: string[]; runway_photo: string; chart: string; chart_note: string;
 };
 
 const PHOTOS = [
@@ -91,6 +91,12 @@ export default function ProductForm({ product }: { product: P | null }) {
       <label className="field field--4"><span className="field__l">Description</span><textarea name="copy" rows={3} defaultValue={v('copy')} /></label>
       <label className="field field--3"><span className="field__l">Runway styling note</span><input name="styled" defaultValue={v('styled')} placeholder="Styled with light wash wide denim and white sneakers." /></label>
       <label className="field field--1"><span className="field__l">Runway glow</span><input name="aura" type="color" defaultValue={v('aura') || '#e7e4df'} /></label>
+      <label className="field field--3">
+        <span className="field__l">Size chart <em>(inches)</em></span>
+        <textarea name="chart" rows={5} defaultValue={v('chart')} placeholder={'S: 37.0, 26.4\nM: 38.4, 27.6'} />
+        <span className="field__h">One size per line: size, chest, length. Leave empty to hide the Size chart link.</span>
+      </label>
+      <label className="field field--1"><span className="field__l">Fit note</span><input name="chart_note" defaultValue={v('chart_note')} placeholder="Semi-compressed slim fit." /></label>
       <Photos photos={photos} setPhotos={setPhotos} productId={productId} onBusy={setUploading} />
       {PHOTOS.map(([k, label, hint]) => (
         <div key={k} className="field field--4 adm__photo">

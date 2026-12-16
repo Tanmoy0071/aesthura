@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from './prisma';
-import type { Tee, Look } from './data';
+import { readChart, type Tee, type Look } from './data';
 
 // Products, prices, sizes and stock come from the database; edit them in /admin.
 export async function getCatalog(): Promise<{ tees: Record<string, Tee>; looks: Look[] }> {
@@ -17,6 +17,7 @@ export async function getCatalog(): Promise<{ tees: Record<string, Tee>; looks: 
       id: p.id, name: p.name, price: p.price_paise / 100, isNew: p.is_new, copy: p.description ?? '',
       sizes: p.variants.map((v) => v.size), out: p.variants.filter((v) => v.stock <= 0).map((v) => v.size),
       photos: p.images.length ? p.images : [p.image_front, p.image_back].filter((x): x is string => !!x),
+      chart: readChart(p.size_chart),
       codAdvance: p.cod_advance_paise ? p.cod_advance_paise / 100 : null,
     };
     // a product walks the runway only once it has a cut-out model photo

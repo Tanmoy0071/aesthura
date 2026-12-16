@@ -90,7 +90,10 @@ export default async function Page() {
                     <div className="rw__items">
                       <div className="rw__look-head">
                         <p className="rw__look-n">Look {nn(i)}</p>
-                        <h2 className="rw__look-title">{l.title}</h2>
+                        <div className="rw__look-row">
+                          <h2 className="rw__look-title">{l.title}</h2>
+                          {t.chart && <button className="rw__chart" type="button" data-dialog={`size-${t.id}`}>Size chart</button>}
+                        </div>
                         <p className="rw__look-note">{l.styled}</p>
                       </div>
                       <div className="card" data-card={t.id}>
@@ -177,6 +180,22 @@ export default async function Page() {
         <p className="ab__lead">Aesthura makes tees. The runway shows each one styled on a model, turning on a loop.</p>
         <p className="ab__p">The denim and shoes on the runway are styling only. The tees are the pieces you can buy. Add your delivery address and pay with Razorpay. No account needed.</p>
       </dialog>
+
+      {Object.values(TEES).filter((t) => t.chart).map((t) => (
+        <dialog key={t.id} className="sheet sheet--chart" id={`size-${t.id}`} aria-labelledby={`size-h-${t.id}`}>
+          <div className="sheet__head">
+            <h2 id={`size-h-${t.id}`}>Size chart</h2>
+            <button className="rw__close" type="button" data-close aria-label="Close size chart"><X /></button>
+          </div>
+          <p className="sheet__note">{t.name}</p>
+          <table className="chart">
+            <thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Length</th></tr></thead>
+            <tbody>{t.chart!.rows.map((r) => <tr key={r.size}><th scope="row">{r.size}</th><td>{r.chest}&quot;</td><td>{r.length}&quot;</td></tr>)}</tbody>
+          </table>
+          {t.chart!.note && <p className="chart__note">{t.chart!.note}</p>}
+          <p className="chart__note">All measurements are in inches.</p>
+        </dialog>
+      ))}
 
       <div className="toast" role="status" data-toast />
       <RunwayEngine data={engineData} />

@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import ProductForm from '@/components/ProductForm';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin';
+import { readChart } from '@/lib/data';
 
 export const metadata = { title: 'Edit product | Aesthura admin', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           is_new: p.is_new, active: p.active, sort: String(p.sort),
           sizes: p.variants.map((v) => `${v.size}=${v.stock}`).join(', '),
           images: p.images.length ? p.images : [p.image_front, p.image_back].filter((x): x is string => !!x), runway_photo: p.runway_photo ?? '',
+          chart: readChart(p.size_chart)?.rows.map((r) => `${r.size}: ${r.chest}, ${r.length}`).join('\n') ?? '', chart_note: readChart(p.size_chart)?.note ?? '',
         }} />
       </main>
     </>

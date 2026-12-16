@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@/lib/generated/prisma/client';
 import { isAdminEmail, requireAdmin } from '@/lib/admin';
 import { keep, type FormState } from '@/lib/forms';
 
@@ -79,6 +80,17 @@ function photoList(fd: FormData) {
   return [...new Set(fd.getAll('images').map((x) => String(x).trim()).filter(ok))].slice(0, 30);
 }
 
+// "S: 37.0, 26.4" per line -> size chart rows (chest, length in inches); empty -> no chart
+function parseChart(raw: string, note: string) {
+  const rows = [];
+  for (const line of raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
+    const m = /^([A-Za-z0-9]{1,6})\s*[:=,]\s*(\d{1,3}(?:\.\d{1,2})?)\s*[,x ]\s*(\d{1,3}(?:\.\d{1,2})?)$/.exec(line);
+    if (!m) throw new Error(`"${line}" is not a size chart line. Write it like S: 37.0, 26.4`);
+    rows.push({ size: m[1].toUpperCase(), chest: m[2], length: m[3] });
+  }
+  return rows.length ? { note: note.slice(0, 200), rows } : null;
+}
+
 // "S=10, M=5, L=0" -> [{ size: 'S', stock: 10 }, ...]
 function parseSizes(raw: string) {
   const out: { size: string; stock: number }[] = [];
@@ -90,6 +102,20 @@ function parseSizes(raw: string) {
   }
   if (!out.length) throw new Error('Add at least one size, like S=10.');
   return out;
+}
+
+// Sets the runway order: the products in the order given come first, 1, 2, 3...
+export async function saveRunwayOrder(ids: string[]): Promise<{ ok?: string; error?: string }> {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length > 200 || ids.some((x) => typeof x !== 'string')) return { error: 'Could not read the order.' };
+  try {
+    await prisma.$transaction(ids.map((id, i) => prisma.products.update({ where: { id }, data: { sort: (i + 1) * 10 } })));
+  } catch (e) {
+    console.error('runway order', e);
+    return { error: 'Could not save the order. Please reload and try again.' };
+  }
+  revalidatePath('/'); revalidatePath('/admin'); revalidatePath('/admin/runway');
+  return { ok: 'Saved. The runway shows the looks in this order now.' };
 }
 
 export async function saveProduct(_: FormState, fd: FormData): Promise<FormState> {
@@ -105,6 +131,7 @@ export async function saveProduct(_: FormState, fd: FormData): Promise<FormState
     const sizes = parseSizes(String(fd.get('sizes') || ''));
     if (isNewProduct && (await prisma.products.findUnique({ where: { id }, select: { id: true } }))) throw new Error('A product with this ID already exists.');
 
+    const chart = parseChart(String(fd.get('chart') || ''), String(fd.get('chart_note') || '').trim());
     const images = photoList(fd);
     if (!images.length) throw new Error('Add at least one photo.');
     const runway = await photo(fd, 'runway_photo', id);
@@ -112,7 +139,7 @@ export async function saveProduct(_: FormState, fd: FormData): Promise<FormState
       name, price_paise: Math.round(price * 100), description: String(fd.get('copy') || '').trim(), styled: String(fd.get('styled') || '').trim(),
       aura: /^#[0-9a-f]{6}$/i.test(String(fd.get('aura'))) ? String(fd.get('aura')) : '#e7e4df',
       is_new: fd.get('is_new') === 'on', active: fd.get('active') === 'on', sort: Math.trunc(Number(fd.get('sort')) || 0),
-      images, image_front: images[0], image_back: images[1] ?? null, runway_photo: runway || null,
+      size_chart: chart ?? Prisma.DbNull, images, image_front: images[0], image_back: images[1] ?? null, runway_photo: runway || null,
     };
 
     await prisma.$transaction([

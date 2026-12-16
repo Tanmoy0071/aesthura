@@ -1,11 +1,22 @@
 // Aesthura constants. Products and looks live in the database (lib/catalog.ts, edited in /admin).
 export const BRAND = 'Aesthura';
 
+export type SizeChart = { note: string; rows: { size: string; chest: string; length: string }[] };
+
+// A stored size chart, if it has at least one usable row
+export function readChart(v: unknown): SizeChart | null {
+  const o = v as { note?: unknown; rows?: unknown } | null;
+  if (!o || typeof o !== 'object' || !Array.isArray(o.rows)) return null;
+  const rows = o.rows.filter((r): r is { size: string; chest: string; length: string } => !!r && typeof r.size === 'string' && typeof r.chest === 'string' && typeof r.length === 'string');
+  return rows.length ? { note: typeof o.note === 'string' ? o.note : '', rows } : null;
+}
+
 export type Tee = {
   id: string; name: string; price: number; isNew?: boolean;
   sizes: string[]; out: string[];
   photos: string[]; // product photos in display order, the first is the main one
   copy: string;
+  chart?: SizeChart | null; // measurements in inches, shown in the Size chart panel
   codAdvance?: number | null; // test products only: COD charge in rupees instead of the usual ₹99
 };
 
