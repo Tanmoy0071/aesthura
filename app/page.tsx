@@ -140,7 +140,10 @@ export default async function Page() {
                         <div><p className="rw__bundle-h">{t.name}</p><p className="rw__bundle-s">Size <span data-size-label>{def}</span></p></div>
                         <p className="rw__bundle-p"><strong>{money(t.price)}</strong></p>
                       </div>
-                      <button className="btn btn--ink btn--wide" type="button" data-add={i}><span>Add to bag</span><Arrow /></button>
+                      <div className="rw__buy">
+                        <button className="btn btn--ink btn--wide" type="button" data-buy={i}><span>Buy now</span><Arrow /></button>
+                        <button className="btn btn--line btn--wide" type="button" data-add={i}><span>Add to bag</span></button>
+                      </div>
                     </div>
                   </div>
                 );

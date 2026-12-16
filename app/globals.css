@@ -205,6 +205,7 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 8px; }
 .btn.is-done { background: #2d4a35; }
 .btn[disabled] { opacity: .4; cursor: not-allowed; }
 .rw__bundle { border-top: 1px solid var(--line); padding: 16px 32px 24px; display: grid; gap: 14px; background: var(--ground); }
+.rw__buy { display: grid; gap: 8px; }
 .rw__bundle-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .rw__bundle-h { font-size: 14px; font-weight: 600; }
 .rw__bundle-s { font-size: 13px; color: var(--muted); }

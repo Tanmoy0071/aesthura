@@ -332,6 +332,18 @@ export function initRunway(D: RunwayData) {
     const label = $('[data-size-label]', p);
     gallery($('.tee', p));
     $$<HTMLInputElement>('input', p).forEach((inp) => on(inp, 'change', () => { label.textContent = inp.value; }));
+    // Buy now: put this tee in the bag (once) and go straight to checkout
+    const buy = $<HTMLButtonElement>('[data-buy]', p);
+    on(buy, 'click', () => {
+      const size = $<HTMLInputElement>('input:checked', p)?.value;
+      if (!size) return toast('Pick a size first');
+      const id = D.looks[i].tee;
+      if (!bag.some((e) => e.id === id && e.size === size)) { bag.push({ id, size, qty: 1 }); save(); renderBag(); }
+      $('span', buy).textContent = 'Going to checkout'; buy.disabled = true;
+      window.location.href = '/checkout';
+    });
+    // coming back with the browser's Back button shows the page as it was left, so reset the button
+    on(window, 'pageshow', () => { $('span', buy).textContent = 'Buy now'; buy.disabled = false; });
     const add = $<HTMLButtonElement>('[data-add]', p);
     on(add, 'click', () => {
       const size = $<HTMLInputElement>('input:checked', p)?.value;
