@@ -4,7 +4,7 @@ export const BRAND = 'Aesthura';
 export type Tee = {
   id: string; name: string; price: number; isNew?: boolean;
   sizes: string[]; out: string[];
-  photos: { front: string; back: string };
+  photos: string[]; // product photos in display order, the first is the main one
   copy: string;
   codAdvance?: number | null; // test products only: COD charge in rupees instead of the usual ₹99
 };

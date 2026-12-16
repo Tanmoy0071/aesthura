@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function CheckoutPage() {
   const { tees } = await getCatalog();
-  const catalog = Object.fromEntries(Object.values(tees).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos.front, out: t.out, codAdvance: t.codAdvance ?? null }]));
+  const catalog = Object.fromEntries(Object.values(tees).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos[0] ?? '', out: t.out, codAdvance: t.codAdvance ?? null }]));
   return (
     <>
       <Header home={false} />

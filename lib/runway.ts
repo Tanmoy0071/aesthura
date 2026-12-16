@@ -312,18 +312,25 @@ export function initRunway(D: RunwayData) {
     $('.card__pick', card).scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'nearest' });
     $<HTMLInputElement>('input:checked, input:not(:disabled)', card)?.focus({ preventScroll: true });
   }
-  const markSide = (tee: HTMLElement, side: string) => {
-    tee.dataset.side = side;
-    $$('[data-side-btn]', tee).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sideBtn === side)));
+  // product photos: swipe or scroll the track, or use the arrows and arrow keys
+  const gallery = (tee: HTMLElement) => {
+    const track = $('[data-track]', tee), n = track.children.length;
+    if (n < 2) return;
+    const prevB = $<HTMLButtonElement>('[data-gal="-1"]', tee), nextB = $<HTMLButtonElement>('[data-gal="1"]', tee), count = $('[data-gal-count]', tee);
+    const at = () => Math.min(n - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+    const sync = () => { const k = at(); count.textContent = `${k + 1} / ${n}`; prevB.disabled = k === 0; nextB.disabled = k === n - 1; };
+    const step = (d: number) => track.scrollTo({ left: Math.min(n - 1, Math.max(0, at() + d)) * track.clientWidth, behavior: RM ? 'auto' : 'smooth' });
+    on(prevB, 'click', () => step(-1));
+    on(nextB, 'click', () => step(1));
+    on(track, 'scroll', sync);
+    on(track, 'keydown', (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowRight' ? 1 : -1); }
+    });
+    sync();
   };
   panels.forEach((p, i) => {
-    const tee = $('.tee', p), label = $('[data-size-label]', p);
-    const setSide = (side: string) => {
-      markSide(tee, side);
-    };
-    $$('[data-side-btn]', tee).forEach((b) => on(b, 'click', () => setSide(b.dataset.sideBtn!)));
-    on(tee, 'pointerenter', (e: PointerEvent) => { if (e.pointerType === 'mouse') markSide(tee, 'back'); });
-    on(tee, 'pointerleave', (e: PointerEvent) => { if (e.pointerType === 'mouse') markSide(tee, 'front'); });
+    const label = $('[data-size-label]', p);
+    gallery($('.tee', p));
     $$<HTMLInputElement>('input', p).forEach((inp) => on(inp, 'change', () => { label.textContent = inp.value; }));
     const add = $<HTMLButtonElement>('[data-add]', p);
     on(add, 'click', () => {

@@ -11,3 +11,4 @@ They are already live; this folder is a record. View them in the dashboard under
 - guest_orders (2026-12-14): place_order prices every order, with or without an account; create_order calls it (no copy of the SQL here)
 - cod_charge_free_shipping (2026-12-14): COD is a Rs 99 charge online plus the full price on delivery; shipping is free on every order
 - customer_emails (2026-12-15): when the order and tracking emails were sent
+- product_images_gallery (2026-12-16): any number of product photos (images), replacing front/back

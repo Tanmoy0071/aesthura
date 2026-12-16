@@ -11,7 +11,7 @@ export default async function Page() {
   const { tees: TEES, looks: LOOKS } = await getCatalog();
   const engineData = {
     looks: LOOKS.map((l) => ({ id: l.id, title: l.title, aura: l.aura, tee: l.tee, photo: l.photo })),
-    tees: Object.fromEntries(Object.values(TEES).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos.front }])),
+    tees: Object.fromEntries(Object.values(TEES).map((t) => [t.id, { name: t.name, price: t.price, img: t.photos[0] ?? '' }])),
     pin: TEE_PIN,
     ar: FIG_AR,
   };
@@ -94,17 +94,22 @@ export default async function Page() {
                         <p className="rw__look-note">{l.styled}</p>
                       </div>
                       <div className="card" data-card={t.id}>
-                        <div className="tee" data-side="front">
-                          <div className="tee__photos">
-                            <Image className="tee__img tee__img--front" src={t.photos.front} alt={`${t.name}, front`} width={768} height={960} sizes="(max-width: 749px) 100vw, 340px" loading="eager" fetchPriority={i === 0 ? "high" : "auto"} />
-                            <Image className="tee__img tee__img--back" src={t.photos.back} alt={`${t.name}, back`} width={768} height={960} sizes="(max-width: 749px) 100vw, 340px" loading="eager" />
+                        <div className="tee">
+                          <div className="tee__track" data-track tabIndex={t.photos.length > 1 ? 0 : -1} role="group" aria-label={`${t.name} photos`}>
+                            {t.photos.map((src, k) => (
+                              <Image key={`${k}-${src}`} className="tee__img" src={src} alt={`${t.name}, photo ${k + 1} of ${t.photos.length}`} width={768} height={960}
+                                sizes="(max-width: 749px) 100vw, 340px" loading={k === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 && k === 0 ? 'high' : 'auto'} />
+                            ))}
                           </div>
                           <span className="card__n">1</span>
                           {t.isNew && <span className="tag">New</span>}
-                          <div className="tee__sides" role="group" aria-label="Photo side">
-                            <button type="button" data-side-btn="front" aria-pressed="true">Front</button>
-                            <button type="button" data-side-btn="back" aria-pressed="false">Back</button>
-                          </div>
+                          {t.photos.length > 1 && (
+                            <>
+                              <button className="tee__nav tee__nav--prev" type="button" data-gal="-1" aria-label="Previous photo" disabled><Arrow back /></button>
+                              <button className="tee__nav tee__nav--next" type="button" data-gal="1" aria-label="Next photo"><Arrow /></button>
+                              <span className="tee__count" data-gal-count aria-live="polite">1 / {t.photos.length}</span>
+                            </>
+                          )}
                         </div>
                         <div className="card__info">
                           <p className="card__brand">{BRAND}</p>

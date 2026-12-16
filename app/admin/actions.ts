@@ -56,6 +56,29 @@ async function photo(fd: FormData, field: string, id: string): Promise<string> {
   return storage.getPublicUrl(path).data.publicUrl;
 }
 
+const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+
+// Gives the admin's browser a one-time link to upload one product photo straight to the "products" bucket,
+// so photos never pass through our server (Vercel caps a request at 4.5 MB).
+export async function photoUploadLink(productId: string, type: string): Promise<{ path: string; token: string; url: string } | { error: string }> {
+  await requireAdmin();
+  const ext = PHOTO_TYPES[type];
+  if (!ext) return { error: 'Photos must be JPG, PNG, WebP or AVIF.' };
+  const folder = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(productId) ? productId : 'unsorted';
+  const path = `${folder}/photo-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const storage = supabaseAdmin().storage.from('products');
+  const { data, error } = await storage.createSignedUploadUrl(path);
+  if (error) { console.error('photo upload link', error); return { error: 'Could not start the upload. Please try again.' }; }
+  return { path, token: data.token, url: storage.getPublicUrl(path).data.publicUrl };
+}
+
+// Only photos in our own bucket or the site's own files can be saved on a product
+function photoList(fd: FormData) {
+  const bucket = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/products/`;
+  const ok = (u: string) => u.startsWith(bucket) || /^\/[\w\-./]+\.(jpe?g|png|webp|avif)$/i.test(u);
+  return [...new Set(fd.getAll('images').map((x) => String(x).trim()).filter(ok))].slice(0, 30);
+}
+
 // "S=10, M=5, L=0" -> [{ size: 'S', stock: 10 }, ...]
 function parseSizes(raw: string) {
   const out: { size: string; stock: number }[] = [];
@@ -82,13 +105,14 @@ export async function saveProduct(_: FormState, fd: FormData): Promise<FormState
     const sizes = parseSizes(String(fd.get('sizes') || ''));
     if (isNewProduct && (await prisma.products.findUnique({ where: { id }, select: { id: true } }))) throw new Error('A product with this ID already exists.');
 
-    const [photo_front, photo_back, runway] = await Promise.all([photo(fd, 'photo_front', id), photo(fd, 'photo_back', id), photo(fd, 'runway_photo', id)]);
-    if (!photo_front) throw new Error('Add a front photo.');
+    const images = photoList(fd);
+    if (!images.length) throw new Error('Add at least one photo.');
+    const runway = await photo(fd, 'runway_photo', id);
     const fields = {
       name, price_paise: Math.round(price * 100), description: String(fd.get('copy') || '').trim(), styled: String(fd.get('styled') || '').trim(),
       aura: /^#[0-9a-f]{6}$/i.test(String(fd.get('aura'))) ? String(fd.get('aura')) : '#e7e4df',
       is_new: fd.get('is_new') === 'on', active: fd.get('active') === 'on', sort: Math.trunc(Number(fd.get('sort')) || 0),
-      image_front: photo_front, image_back: photo_back || null, runway_photo: runway || null,
+      images, image_front: images[0], image_back: images[1] ?? null, runway_photo: runway || null,
     };
 
     await prisma.$transaction([

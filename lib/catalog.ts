@@ -16,7 +16,7 @@ export async function getCatalog(): Promise<{ tees: Record<string, Tee>; looks: 
     tees[p.id] = {
       id: p.id, name: p.name, price: p.price_paise / 100, isNew: p.is_new, copy: p.description ?? '',
       sizes: p.variants.map((v) => v.size), out: p.variants.filter((v) => v.stock <= 0).map((v) => v.size),
-      photos: { front: p.image_front ?? '', back: p.image_back || p.image_front || '' },
+      photos: p.images.length ? p.images : [p.image_front, p.image_back].filter((x): x is string => !!x),
       codAdvance: p.cod_advance_paise ? p.cod_advance_paise / 100 : null,
     };
     // a product walks the runway only once it has a cut-out model photo

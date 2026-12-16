@@ -23,7 +23,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           id: p.id, name: p.name, price: String(p.price_paise / 100), copy: p.description ?? '', styled: p.styled, aura: p.aura,
           is_new: p.is_new, active: p.active, sort: String(p.sort),
           sizes: p.variants.map((v) => `${v.size}=${v.stock}`).join(', '),
-          photo_front: p.image_front ?? '', photo_back: p.image_back ?? '', runway_photo: p.runway_photo ?? '',
+          images: p.images.length ? p.images : [p.image_front, p.image_back].filter((x): x is string => !!x), runway_photo: p.runway_photo ?? '',
         }} />
       </main>
     </>

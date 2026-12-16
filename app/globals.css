@@ -125,18 +125,21 @@ html:not(.js) .rw__body:not(:first-child) { display: none; }
 .rw__items { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 32px 20px; scrollbar-width: thin; }
 .rw__items .rw__look-head { padding: 18px 0 16px; }
 .card { display: grid; gap: 14px; }
-.tee { position: relative; aspect-ratio: 6 / 5; overflow: hidden; background: #ecebe8; }
-.tee__photos { position: absolute; inset: 0; }
-.tee__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transition: scale 1s var(--ease); }
-.tee__img--back { clip-path: inset(0 0 0 100%); transition: clip-path .7s var(--ease), scale 1s var(--ease); }
-.tee[data-side='back'] .tee__img--back { clip-path: inset(0 0 0 0); }
-.tee:hover .tee__img { scale: 1.035; }
+/* product photos: every photo whole (never cropped), side by side, one at a time */
+.tee { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #ecebe8; }
+.tee__track { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tee__track::-webkit-scrollbar { display: none; }
+.tee__track:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.tee__img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+.tee__nav { position: absolute; top: 50%; translate: 0 -50%; z-index: 2; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .92); transition: opacity .3s, background .3s; }
+.tee__nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tee__nav:hover { background: #fff; }
+.tee__nav:disabled { opacity: 0; pointer-events: none; }
+.tee__nav--prev { left: 10px; }
+.tee__nav--next { right: 10px; }
+.tee__count { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: rgba(255, 255, 255, .92); border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tee .card__n { right: 10px; top: 10px; width: 24px; height: 24px; font-size: 12px; z-index: 2; }
 .tee .tag { left: 10px; top: 10px; z-index: 2; font-size: 10px; padding: 4px 7px; }
-.tee__sides { position: absolute; left: 10px; bottom: 10px; z-index: 2; display: flex; background: rgba(255, 255, 255, .92); border-radius: 99px; padding: 3px; }
-.tee__sides button { height: 32px; padding: 0 14px; border-radius: 99px; font-size: 12px; font-weight: 600; transition: background .3s, color .3s; }
-.tee__sides button:hover { background: var(--tile); }
-.tee__sides button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .card__line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 2px; }
 .card__line .card__name { font-size: 18px; margin: 0; }
 .card__line .card__price { font-size: 16px; margin: 0; font-weight: 500; white-space: nowrap; }
@@ -362,6 +365,13 @@ a.btn { text-decoration: none; }
 .adm__thumb { width: 64px; height: 80px; object-fit: cover; background: var(--line); }
 .adm__photo { grid-template-columns: auto 1fr; align-items: end; gap: 14px; }
 .adm__photo img { width: 72px; height: 90px; object-fit: cover; background: var(--line); }
+.adm__photos { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 10px; padding: 0; list-style: none; }
+.adm__photos li { position: relative; display: grid; gap: 6px; justify-items: center; }
+.adm__photos img { width: 96px; height: 120px; object-fit: contain; background: var(--line); }
+.adm__photos .pill { position: absolute; left: 4px; top: 4px; font-size: 10px; }
+.adm__photo-acts { display: flex; gap: 4px; }
+.adm__photo-acts button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.adm__photo-acts button:disabled { opacity: .35; }
 .adm__check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .adm__check input { width: 20px; height: 20px; accent-color: var(--ink); }
 @media (max-width: 749px) { .adm__form > * { grid-column: 1 / -1; } }
