@@ -94,7 +94,7 @@ export default function ProductForm({ product }: { product: P | null }) {
       <label className="field field--3">
         <span className="field__l">Size chart <em>(inches)</em></span>
         <textarea name="chart" rows={5} defaultValue={v('chart')} placeholder={'S: 37.0, 26.4\nM: 38.4, 27.6'} />
-        <span className="field__h">One size per line: size, chest, length. Leave empty to hide the Size chart link.</span>
+        <span className="field__h">One size per line: size, chest, length. Leave empty to use the standard Aesthura chart (S 37.0/26.4 to XXL 44.6/28.6).</span>
       </label>
       <label className="field field--1"><span className="field__l">Fit note</span><input name="chart_note" defaultValue={v('chart_note')} placeholder="Semi-compressed slim fit." /></label>
       <Photos photos={photos} setPhotos={setPhotos} productId={productId} onBusy={setUploading} />

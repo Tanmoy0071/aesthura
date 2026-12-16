@@ -3,6 +3,15 @@ export const BRAND = 'Aesthura';
 
 export type SizeChart = { note: string; rows: { size: string; chest: string; length: string }[] };
 
+// The Aesthura size chart, shown for any product that has no chart of its own
+export const DEFAULT_CHART: SizeChart = {
+  note: "Semi-compressed slim fit. Men's and women's sizes.",
+  rows: [
+    { size: 'S', chest: '37.0', length: '26.4' }, { size: 'M', chest: '38.4', length: '27.6' }, { size: 'L', chest: '41.0', length: '28.0' },
+    { size: 'XL', chest: '42.6', length: '28.3' }, { size: 'XXL', chest: '44.6', length: '28.6' },
+  ],
+};
+
 // A stored size chart, if it has at least one usable row
 export function readChart(v: unknown): SizeChart | null {
   const o = v as { note?: unknown; rows?: unknown } | null;
