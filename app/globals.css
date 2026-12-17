@@ -202,6 +202,13 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 8px; }
 .btn--line { border: 1px solid var(--ink); }
 .btn--line::before { background: var(--tile); }
 .btn--wide { width: 100%; }
+/* venom goo (lib/venom.ts): the canvas draws the button, the real <button> stays on top for clicks and focus */
+.venom-stage { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
+.btn.is-venom { background: transparent; color: transparent; border-radius: 999px; transition: none; }
+.btn.is-venom::before, .btn.is-venom > * { visibility: hidden; }
+.btn.is-venom:active { scale: 1; }
+.btn.is-venom:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+html.venom-engaged, html.venom-engaged * { cursor: none !important; }
 .btn.is-done { background: #2d4a35; }
 .btn[disabled] { opacity: .4; cursor: not-allowed; }
 .rw__bundle { border-top: 1px solid var(--line); padding: 16px 32px 24px; display: grid; gap: 14px; background: var(--ground); }

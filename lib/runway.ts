@@ -355,6 +355,15 @@ export function initRunway(D: RunwayData) {
     });
   });
 
+  // ── venom goo on Buy now: mouse + WebGL2 only, fetched after the page settles so it never slows the first paint ──
+  let venomOff: (() => void) | undefined, dead = false;
+  const canVenom = !RM && matchMedia('(hover: hover) and (pointer: fine)').matches && 'WebGL2RenderingContext' in window
+    && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (canVenom) {
+    const load = () => import('./venom').then((m) => { if (!dead) venomOff = m.mountVenom(() => $<HTMLElement>('.rw__look:not([hidden]) [data-buy]')); }).catch(() => {});
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(load, { timeout: 2500 }); else timers.push(setTimeout(load, 1500) as unknown as number);
+  }
+
   // ── start ──
   measure();
   const ro = new ResizeObserver(measure); ro.observe(stage);
@@ -369,6 +378,7 @@ export function initRunway(D: RunwayData) {
   play(!RM);
 
   return () => {
+    dead = true; venomOff?.();
     ac.abort(); ro.disconnect(); io.disconnect(); G.ticker.remove(tick); barTween?.kill(); ctx.revert();
     timers.forEach(clearTimeout); clearTimeout(toastT);
     $$('[data-clone]', actors).forEach((c) => c.remove());
